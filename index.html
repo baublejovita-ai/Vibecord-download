@@ -89,8 +89,7 @@ document.getElementById('feedbackForm').addEventListener('submit',function(e){
  const email=document.getElementById('feedbackEmail').value.trim();
  const subject=encodeURIComponent('Vibecord website feedback');
  const body=encodeURIComponent('Name: '+(name||'Not provided')+'\nReply email: '+(email||'Not provided')+'\n\n'+message);
- document.getElementById('formStatus').textContent='Your email app should open with the feedback ready to send.';
- window.location.href='mailto:FEEDBACK_EMAIL_NOT_CONFIGURED?subject='+subject+'&body='+body;
+ document.getElementById('formStatus').textContent='Feedback email is not connected yet. The site owner needs to configure the destination inbox before messages can be sent.';
 });
 </script>
 </body>
