@@ -50,12 +50,12 @@ footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);f
 <section id="downloads" class="wrap">
 <div class="section-head"><h2>Get Vibecord</h2><p>Choose your device. Official installers will appear here when published.</p></div>
 <div class="download-grid">
-<article class="download-card"><div class="platform-icon">🤖</div><h3>Android</h3><p>Android phones and tablets · APK</p><a class="btn disabled" href="#" aria-disabled="true">Coming soon</a></article>
-<article class="download-card"><div class="platform-icon">▣</div><h3>Windows</h3><p>Windows 10 and 11 · 64-bit</p><a class="btn disabled" href="#" aria-disabled="true">Coming soon</a></article>
-<article class="download-card"><div class="platform-icon">⌘</div><h3>macOS</h3><p>Mac computers · Universal build</p><a class="btn disabled" href="#" aria-disabled="true">Coming soon</a></article>
-<article class="download-card"><div class="platform-icon">🐧</div><h3>Linux</h3><p>Linux desktop · AppImage or package</p><a class="btn disabled" href="#" aria-disabled="true">Coming soon</a></article>
+<article class="download-card"><div class="platform-icon">🤖</div><h3>Android</h3><p>Android phones and tablets · APK</p><a class="btn disabled" id="androidDownload" href="#" aria-disabled="true">Checking release…</a></article>
+<article class="download-card"><div class="platform-icon">▣</div><h3>Windows</h3><p>Windows 10 and 11 · 64-bit</p><a class="btn disabled" id="windowsDownload" href="#" aria-disabled="true">Checking release…</a></article>
+<article class="download-card"><div class="platform-icon">⌘</div><h3>macOS</h3><p>Mac computers · Universal build</p><a class="btn disabled" id="macDownload" href="#" aria-disabled="true">Checking release…</a></article>
+<article class="download-card"><div class="platform-icon">🐧</div><h3>Linux</h3><p>Linux desktop · AppImage or package</p><a class="btn disabled" id="linuxDownload" href="#" aria-disabled="true">Checking release…</a></article>
 </div>
-<p class="note">Downloads are not available yet because the install files have not been published. We won't send you to unofficial or unverified download mirrors.</p>
+<p class="note" id="releaseStatus">Checking the official GitHub releases for available installers…</p><p class="note"><a href="https://github.com/baublejovita-ai/Vibecord-download/releases" target="_blank" rel="noopener">View all Vibecord releases on GitHub ↗</a></p>
 </section>
 <section id="features" class="wrap">
 <div class="section-head"><h2>Made for your devices</h2><p>One familiar Vibecord experience, wherever you use it.</p></div>
@@ -81,15 +81,43 @@ footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);f
 <footer><div class="wrap foot"><span>© <span id="year"></span> Vibecord. All rights reserved.</span><span>Official Vibecord downloads · More platforms and releases coming soon</span></div></footer>
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
-document.getElementById('feedbackForm').addEventListener('submit',function(e){
+const releaseRepo='baublejovita-ai/Vibecord-download';
+const platformRules=[
+ {id:'androidDownload',label:'Download APK',match:n=>/android|\.apk$/i.test(n)},
+ {id:'windowsDownload',label:'Download for Windows',match:n=>/windows|win64|win-x64|\.exe$|\.msi$/i.test(n)},
+ {id:'macDownload',label:'Download for macOS',match:n=>/macos|darwin|\.dmg$|\.pkg$/i.test(n)},
+ {id:'linuxDownload',label:'Download for Linux',match:n=>/linux|\.appimage$|\.deb$|\.rpm$/i.test(n)}
+];
+async function loadOfficialDownloads(){
+ const status=document.getElementById('releaseStatus');
+ try{
+  const response=await fetch('https://api.github.com/repos/'+releaseRepo+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+  if(response.status===404){status.textContent='No official installer release has been published yet. Check back soon.';return;}
+  if(!response.ok)throw new Error('GitHub release lookup failed');
+  const release=await response.json();
+  const assets=Array.isArray(release.assets)?release.assets:[];
+  let found=0;
+  for(const rule of platformRules){
+   const button=document.getElementById(rule.id);
+   const asset=assets.find(a=>rule.match(a.name));
+   if(asset){
+    button.href=asset.browser_download_url;button.target='_blank';button.rel='noopener';
+    button.classList.remove('disabled');button.removeAttribute('aria-disabled');button.textContent=rule.label;found++;
+   }else{button.textContent='Not released yet';}
+  }
+  status.textContent=found?('Official release '+release.tag_name+' found. Available installers are ready to download.'):'Release '+release.tag_name+' exists, but no matching installer files have been attached yet.';
+ }catch(error){
+  status.textContent='Could not check GitHub releases right now. You can still view releases directly on GitHub.';
+  for(const rule of platformRules){document.getElementById(rule.id).textContent='View releases';document.getElementById(rule.id).href='https://github.com/'+releaseRepo+'/releases';document.getElementById(rule.id).classList.remove('disabled');document.getElementById(rule.id).removeAttribute('aria-disabled');}
+ }
+}
+loadOfficialDownloads();
+document.getElementById('feedbackForm').addEventListener('submit',async function(e){
  e.preventDefault();
- const message=document.getElementById('feedbackMessage').value.trim();
- if(!message){document.getElementById('formStatus').textContent='Please write a message first.';return;}
- const name=document.getElementById('feedbackName').value.trim();
- const email=document.getElementById('feedbackEmail').value.trim();
- const subject=encodeURIComponent('Vibecord website feedback');
- const body=encodeURIComponent('Name: '+(name||'Not provided')+'\nReply email: '+(email||'Not provided')+'\n\n'+message);
- document.getElementById('formStatus').textContent='Feedback email is not connected yet. The site owner needs to configure the destination inbox before messages can be sent.';
+ const message='Vibecord website feedback\\nName: '+(document.getElementById('feedbackName').value.trim()||'Not provided')+'\\nReply email: '+(document.getElementById('feedbackEmail').value.trim()||'Not provided')+'\\n\\n'+document.getElementById('feedbackMessage').value.trim();
+ const status=document.getElementById('formStatus');
+ try{await navigator.clipboard.writeText(message);status.textContent='Feedback copied. Direct email delivery still needs the official inbox to be configured.';}
+ catch(error){status.textContent='Clipboard unavailable. Please copy your message manually; direct email delivery is not configured yet.';}
 });
 </script>
 </body>
