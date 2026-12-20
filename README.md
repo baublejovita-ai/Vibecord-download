@@ -1,22 +1,30 @@
 # Vibecord Download Website
 
-This repository contains the official Vibecord download website.
-
-## Files
-- `index.html` — responsive download landing page for Android, Windows, macOS and Linux.
+This repository contains the Vibecord download website.
 
 ## Publish with GitHub Pages
-1. Open the repository **Settings**.
-2. Open **Pages** in the Code and automation section.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Choose branch `main` and folder `/(root)`, then save.
-5. GitHub will show the published Pages URL when deployment is ready.
+
+1. Open **Settings → Pages** in this repository.
+2. Under **Build and deployment**, choose **GitHub Actions**.
+3. The workflow at `.github/workflows/pages.yml` deploys the site automatically after pushes to `main`.
+4. When the workflow succeeds, GitHub shows the published URL in **Settings → Pages**.
+
+## Downloads
+
+The website checks the latest GitHub Release in this repository and automatically enables platform buttons when matching installer assets are attached.
+
+Attach release files with names that clearly identify their platform, for example:
+- Android: `.apk` or a filename containing `android`
+- Windows: `.exe`, `.msi`, or a filename containing `windows`
+- macOS: `.dmg`, `.pkg`, or a filename containing `macos`
+- Linux: `.AppImage`, `.deb`, `.rpm`, or a filename containing `linux`
+
+Do not publish an installer until it has been built and tested. Until then, the website will show that no installer is available.
+
+## Feedback
+
+The feedback form currently prepares/copies a message. Direct email delivery requires connecting a real form service or server endpoint. Do not put private API keys in this public repository.
 
 ## Custom domain
-After registering and configuring DNS for `vibecorddownload.org`, enter that domain in Settings → Pages → Custom domain and follow GitHub's DNS instructions. Do not add a CNAME until the domain's DNS is configured.
 
-## Publishing installers
-The platform cards are intentionally marked “Coming soon” until real, tested installer files exist. Publish signed/release-ready builds in GitHub Releases, then update the corresponding buttons in `index.html` to point to those release assets. Do not link users to files that have not been uploaded and tested.
-
-## Feedback email
-The feedback form UI is included. To deliver messages to a real inbox, configure a form/email service or a server endpoint and set its destination address. A static GitHub Pages site cannot securely send email by itself. Never put private email-service API keys in this public repository.
+To use `vibecorddownload.org`, first register the domain and configure its DNS with your domain provider. Then enter it under **Settings → Pages → Custom domain** and follow GitHub's DNS instructions. The domain is not configured by this repository alone.
