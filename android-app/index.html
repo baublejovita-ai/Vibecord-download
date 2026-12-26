@@ -1407,6 +1407,23 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
 .parkour-unlock{padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .parkour-unlock button:disabled{opacity:.45;cursor:not-allowed}
 
+
+/* Full-screen call experience: keep the chat behind the active call. */
+.call-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 15%,rgba(92,75,170,.34),transparent 55%),rgba(8,10,19,.97);overflow-y:auto}
+.call-overlay.hidden{display:none!important}
+.call-card{width:min(560px,100%);min-height:min(520px,calc(100dvh - 48px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:26px 20px;border:1px solid rgba(177,160,255,.25);border-radius:26px;background:linear-gradient(155deg,#25243a,#151927 72%);box-shadow:0 28px 90px #000b;text-align:center}
+.call-card h2{margin:0;font-size:clamp(22px,5vw,30px);color:#fff}
+.call-status{margin:0;color:#c2b9ee;font-size:15px}
+.call-video-stage{position:relative;width:100%;height:min(42vh,300px);min-height:190px;display:grid;place-items:center;overflow:hidden;border:1px solid #ffffff18;border-radius:20px;background:radial-gradient(circle,#34304f,#10131e 72%)}
+.call-audio-only{font-size:76px;color:#c6b8ff}
+.call-remote-video{width:100%;height:100%;object-fit:contain;background:#080a10}
+.call-local-video{position:absolute;right:12px;bottom:12px;width:clamp(90px,25%,150px);aspect-ratio:3/4;object-fit:cover;border:2px solid #b8a8ff;border-radius:13px;background:#10131e}
+.call-controls{width:100%;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px}
+.call-controls button{min-height:46px;padding:11px 17px;border:1px solid #ffffff25;border-radius:14px;background:#34364b;color:#fff;font-weight:700}
+.call-controls button.call-danger{background:#a83248;border-color:#d45a70}
+.call-controls button.call-accept{background:#248c60;border-color:#46bb88}
+@media(max-width:480px){.call-overlay{padding:12px 10px calc(12px + env(safe-area-inset-bottom))}.call-card{min-height:calc(100dvh - 24px);padding:22px 14px;border-radius:21px}.call-video-stage{height:38vh;min-height:180px}.call-controls{gap:8px}.call-controls button{flex:1 1 40%;padding:12px 9px}}
+
 </style>
 </head>
 <body>
