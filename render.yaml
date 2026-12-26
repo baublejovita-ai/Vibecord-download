@@ -8,6 +8,6 @@ services:
     healthCheckPath: /health
     envVars:
       - key: OWNER_PASSWORD
-        sync: false
+        generateValue: true
       - key: SESSION_SECRET
         generateValue: true
