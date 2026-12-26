@@ -13,7 +13,14 @@ const OWNER_PASSWORD = process.env.OWNER_PASSWORD || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
 const ALLOWED_APP_ORIGINS = new Set(["capacitor://localhost", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1"]);
 function isAllowedAppOrigin(origin) {
-  return !origin || origin === "null" || ALLOWED_APP_ORIGINS.has(origin) || /^https?:\\/\\/localhost(?::\\d+)?$/.test(origin) || /^https?:\\/\\/127\\.0\\.0\\.1(?::\\d+)?$/.test(origin);
+  if (!origin || origin === "null" || ALLOWED_APP_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
 }
 const COOKIE_NAME = "vibecord_owner_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
