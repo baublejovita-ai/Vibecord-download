@@ -46,7 +46,8 @@ jobs:
             "appId": "org.vibecord.app",
             "appName": "Vibecord",
             "webDir": "www",
-            "bundledWebRuntime": false
+            "bundledWebRuntime": false,
+            "server": { "androidScheme": "https" }
           }
           EOF
           npx cap add android
