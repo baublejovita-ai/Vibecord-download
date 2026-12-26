@@ -2057,7 +2057,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       const user = userById(id);
       if (!user) return;
       const tile = document.createElement("div");      tile.className = "tile";
-      tile.innerHTML = `<div class="avatar">${safeText(user.username[0].toUpperCase())}</div><div class="tile-main"><strong>${safeText(user.displayName || user.username)}</strong><span>${safeText(user.status || "Online")}</span></div><button data-dm="${safeText(id)}">Message</button>`;
+      tile.innerHTML = `${avatarMarkup(user)}<div class="tile-main"><strong>${safeText(user.displayName || user.username)}</strong><span>${safeText(user.status || "Online")}</span></div><button data-dm="${safeText(id)}">Message</button>`;
       tile.querySelector("button").addEventListener("click", () => openDm(id));
       host.append(tile);
     });
@@ -2676,7 +2676,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       const user = userById(message.userId) || { username: "Unknown", displayName: "Unknown" };
       const article = document.createElement("article");
       article.className = "message";
-      article.innerHTML = `<div class="avatar">${safeText((user.displayName || user.username)[0].toUpperCase())}</div><div class="message-body"><div class="message-head"><strong>${safeText(user.displayName || user.username)}</strong><time>${safeText(message.time)}</time></div></div>`;
+      article.innerHTML = `${avatarMarkup(user)}<div class="message-body"><div class="message-head"><strong>${safeText(user.displayName || user.username)}</strong><time>${safeText(message.time)}</time></div></div>`;
       appendMessageContent(article.querySelector(".message-body"), message);
       list.append(article);
     });
