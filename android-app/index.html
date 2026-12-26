@@ -2955,6 +2955,8 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       }
       makeCallPeer();
       showCallOverlay((mode === "video" ? "Video" : "Voice")+" call · @"+peer, "Calling…");
+      // Play the Dream Call melody as outgoing ringback until the other person answers.
+      startDreamCall();
       if (!callSend({ type:"call-invite", to:peer, callId:activeCall.id, mode })) endCall(false);
     } catch (error) {
       toast(error && error.name === "NotAllowedError" ? "Camera or microphone permission was denied." : "Could not start the call. Check camera and microphone access.");
@@ -2995,6 +2997,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     }
     if (!activeCall || packet.callId !== activeCall.id || packet.from !== activeCall.peer) return;
     if (packet.type === "call-accept" && activeCall.role === "caller") {
+      stopDreamCall();
       try {
         const offer = await activeCall.pc.createOffer();
         await activeCall.pc.setLocalDescription(offer);
