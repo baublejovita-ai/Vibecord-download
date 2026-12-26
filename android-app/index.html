@@ -1299,6 +1299,11 @@ body.vc-theme-light .message-text, body.vc-theme-light .update-card li { color:#
 
 .gif-message { display:block; max-width:min(360px,100%); max-height:260px; margin-top:8px; border-radius:12px; object-fit:contain; background:var(--panel); border:1px solid var(--line); }
 .gif-feature-note { color:var(--muted); font-size:12px; line-height:1.55; }
+  .gif-library { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; max-height:52vh; overflow:auto; margin:12px 0; }
+  .gif-pick-card { min-width:0; border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:12px; padding:6px; text-align:left; cursor:pointer; }
+  .gif-pick-card img { width:100%; height:104px; object-fit:cover; border-radius:8px; background:var(--card); }
+  .gif-pick-card span { display:block; padding:5px 3px 2px; font-size:12px; font-weight:700; }
+  .gif-upload-row { display:flex; justify-content:center; margin:12px 0; }
 #attachButton { font-size:11px; font-weight:900; letter-spacing:.04em; }
 .membership-intro { max-width:680px; line-height:1.6; margin-top:-12px; }
 .membership-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; margin:22px 0; }
@@ -1807,13 +1812,63 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
 
   function hasPlusAccess() { return !!currentUser; }
 
+  const VIBECORD_GIFS = [
+    {name:"Happy cat", category:"Reactions", url:"https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif"},
+    {name:"Wow", category:"Reactions", url:"https://media.giphy.com/media/5GoVLqeAOo6PK/giphy.gif"},
+    {name:"Party", category:"Celebration", url:"https://media.giphy.com/media/3o6fJ1BM7R2EBRDnxK/giphy.gif"},
+    {name:"Dance", category:"Celebration", url:"https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif"},
+    {name:"Thumbs up", category:"Reactions", url:"https://media.giphy.com/media/111ebonMs90YLu/giphy.gif"},
+    {name:"Nope", category:"Reactions", url:"https://media.giphy.com/media/10FHR5A4cXqj9u/giphy.gif"},
+    {name:"Thinking", category:"Reactions", url:"https://media.giphy.com/media/3o7btPCcdNni連/giphy.gif"},
+    {name:"Love", category:"Reactions", url:"https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif"},
+    {name:"Mind blown", category:"Reactions", url:"https://media.giphy.com/media/OK27wINdQS5YQ/giphy.gif"},
+    {name:"Good morning", category:"Everyday", url:"https://media.giphy.com/media/3o6ZtpxSZbQRRnwCKQ/giphy.gif"},
+    {name:"Facepalm", category:"Reactions", url:"https://media.giphy.com/media/XsUtd栄/giphy.gif"},
+    {name:"Congrats", category:"Celebration", url:"https://media.giphy.com/media/g9582DNuQppxC/giphy.gif"}
+  ];
   function isAllowedGifUrl(raw) {
+    const value = String(raw || "").trim();
+    if (/^data:image\/gif;base64,[a-z0-9+/=]+$/i.test(value)) return value.length < 2200000;
     try {
-      const url = new URL(String(raw || "").trim());
+      const url = new URL(value);
       if (url.protocol !== "https:") return false;
       const host = url.hostname.toLowerCase();
       return /\.gif$/i.test(url.pathname) || host === "media.tenor.com" || host === "media.giphy.com";
     } catch { return false; }
+  }
+  function sendSelectedGif(url) {
+    if (!isAllowedGifUrl(url)) return toast("That GIF could not be used.");
+    const dm = $("messageForm").dataset.dmKey;
+    const message = { id: makeId(), userId: currentUser.id, text: "", gifUrl: url, time: now() };
+    if (dm) {
+      db.dms[dm] ||= []; db.dms[dm].push(message); db.dms[dm] = db.dms[dm].slice(-250); saveDatabase(); renderDmMessages(dm);
+    } else {
+      const key = channelMessageKey(); db.messages[key] ||= []; db.messages[key].push(message); db.messages[key] = db.messages[key].slice(-250); saveDatabase(); renderMessages();
+      if (browserSocket && browserSocket.readyState === WebSocket.OPEN) sendBrowserSocketMessage({ type: "chat", channelId: key, sender: currentUser.displayName || currentUser.username, text: "", gifUrl: url });
+      else if (browserWsUrl) toast("GIF saved on this device. The chat server is offline.");
+    }
+    closeModal(); toast("GIF added to the conversation.");
+  }
+  function openGifPicker() {
+    const cards = VIBECORD_GIFS.map((gif, i) => `<button type="button" class="gif-pick-card" data-gif-index="${i}"><img src="${gif.url}" alt="" loading="lazy"><span>${gif.name}</span></button>`).join("");
+    openModal("Vibecord GIFs · Free", `<p class="gif-feature-note">Pick a GIF from the starter collection or upload one from your device.</p><input id="gifSearchInput" type="search" placeholder="Search GIFs…" aria-label="Search GIFs"><div class="gif-library" id="gifLibrary">${cards}</div><div class="gif-upload-row"><label class="primary-button" for="gifUploadInput">＋ Upload your GIF</label><input id="gifUploadInput" type="file" accept="image/gif,.gif" hidden></div><p class="gif-feature-note">Your uploaded GIF is stored on this device in this prototype. It is not automatically shared to other devices.</p>`);
+    const library = $("gifLibrary");
+    const renderLibrary = (query="") => {
+      const q = query.toLowerCase();
+      library.innerHTML = VIBECORD_GIFS.map((gif,i)=>({gif,i})).filter(x => (x.gif.name+" "+x.gif.category).toLowerCase().includes(q)).map(({gif,i})=>`<button type="button" class="gif-pick-card" data-gif-index="${i}"><img src="${gif.url}" alt="" loading="lazy"><span>${gif.name}</span></button>`).join("") || "<p class='gif-feature-note'>No matching GIFs.</p>";
+      library.querySelectorAll("[data-gif-index]").forEach(button => button.addEventListener("click", () => sendSelectedGif(VIBECORD_GIFS[Number(button.dataset.gifIndex)].url)));
+    };
+    renderLibrary();
+    $("gifSearchInput").addEventListener("input", e => renderLibrary(e.target.value));
+    $("gifUploadInput").addEventListener("change", () => {
+      const file = $("gifUploadInput").files[0];
+      if (!file) return;
+      if (file.type !== "image/gif" || file.size > 1500000) return toast("Choose a GIF file smaller than 1.5 MB.");
+      const reader = new FileReader();
+      reader.onload = () => sendSelectedGif(String(reader.result || ""));
+      reader.onerror = () => toast("Could not read that GIF file.");
+      reader.readAsDataURL(file);
+    });
   }
 
   function appendMessageContent(container, message) {
