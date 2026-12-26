@@ -1469,7 +1469,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
         <header class="topbar">
           <div><span id="contextIcon" class="context-icon">#</span><strong id="contextTitle">general</strong><span id="contextSubtitle" class="muted">Welcome to Vibecord</span></div>
           <div class="top-actions">
-            <button id="searchButton" class="icon-button" title="Search">⌕</button>
+            <div class="call-actions"><button id="voiceCallButton" class="call-action hidden" type="button" title="Start voice call">☎</button><button id="videoCallButton" class="call-action hidden" type="button" title="Start video call">▣</button></div><button id="searchButton" class="icon-button" title="Search">⌕</button>
             <button id="toolsOpenButton" class="ghost-open" title="Open Vibecord tools">✦ Tools</button>
             <button id="ghostOpenButton" class="ghost-open hidden" title="Owner Ghost Troll">👻 Ghost Troll</button>
           </div>
@@ -1565,6 +1565,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     </nav>
   </div>
 
+  <section id="callOverlay" class="call-overlay hidden" aria-label="Vibecord call"><div class="call-card"><h2 id="callTitle">Vibecord call</h2><p id="callStatus" class="call-status">Connecting…</p><div class="call-video-stage"><div id="callAudioAvatar" class="call-audio-only">◉</div><video id="callRemoteVideo" class="call-remote-video hidden" autoplay playsinline></video><video id="callLocalVideo" class="call-local-video hidden" autoplay muted playsinline></video><audio id="callRemoteAudio" autoplay></audio></div><div class="call-controls"><button id="callMuteButton" type="button">Mute</button><button id="callCameraButton" type="button">Camera off</button><button id="callEndButton" class="call-danger" type="button">End call</button><button id="callAcceptButton" class="call-accept hidden" type="button">Accept</button><button id="callDeclineButton" class="call-danger hidden" type="button">Decline</button></div></div></section>
   <div id="toast" class="toast" role="status"></div>
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -1598,7 +1599,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   // After your browser WebSocket server is deployed, paste its address here.
   // Example: "wss://your-vibecord-server.onrender.com"
   // Keep this blank until the server has a real deployed address.
-  const VIBECORD_WS_ENDPOINT = "wss://vibecord-server.onrender.com";
+  const VIBECORD_WS_ENDPOINT = "wss://vibecord-server-nt1q.onrender.com/ws";
   const WS_URL_KEY = "vibecord_browser_ws_url_v1";
   let browserSocket = null;
   let browserReconnectTimer = null;
@@ -1951,6 +1952,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       });
       browserSocket.addEventListener("message", (event) => {
         let packet; try { packet = JSON.parse(event.data); } catch { return; }
+        if (packet.type && (packet.type.startsWith("call-") || packet.type === "peer-unavailable")) { handleCallPacket(packet); return; }
         if (packet.type !== "chat" || packet.channelId !== channelMessageKey()) return;
         const remoteName = String(packet.sender || "Browser user").slice(0, 60);
         const remoteId = `browser-${remoteName.toLowerCase().replace(/[^a-z0-9_-]/g, "-")}`;
@@ -2137,6 +2139,10 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     if (original) db.messages[currentChannel] = original;
     $("messageInput").placeholder = `Message @${other.username}`;
     $("messageForm").dataset.dmKey = key;
+    $("voiceCallButton").classList.remove("hidden");
+    $("videoCallButton").classList.remove("hidden");
+    $("voiceCallButton").dataset.peer = other.username;
+    $("videoCallButton").dataset.peer = other.username;
   }
 
   function renderDiscover() {
@@ -2788,6 +2794,174 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       localStorage.removeItem(SESSION_KEY);
     }
   }
+
+
+  // WebRTC voice/video calls. Camera and microphone permissions are requested only after the user starts or accepts a call.
+  let activeCall = null;
+  const callIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+  function callSend(packet) {
+    if (!browserSocket || browserSocket.readyState !== WebSocket.OPEN) {
+      toast("Vibecord calling server is offline. Try again when connected.");
+      return false;
+    }
+    sendBrowserSocketMessage(packet);
+    return true;
+  }
+  function showCallOverlay(title, status) {
+    $("callTitle").textContent = title;
+    $("callStatus").textContent = status;
+    $("callOverlay").classList.remove("hidden");
+  }
+  function clearCallUI() {
+    $("callOverlay").classList.add("hidden");
+    $("callAcceptButton").classList.add("hidden");
+    $("callDeclineButton").classList.add("hidden");
+    $("callEndButton").classList.remove("hidden");
+    $("callMuteButton").textContent = "Mute";
+    $("callCameraButton").textContent = "Camera off";
+    $("callRemoteVideo").classList.add("hidden");
+    $("callLocalVideo").classList.add("hidden");
+    $("callAudioAvatar").classList.remove("hidden");
+    $("callRemoteVideo").srcObject = null;
+    $("callLocalVideo").srcObject = null;
+    $("callRemoteAudio").srcObject = null;
+  }
+  function makeCallPeer() {
+    const pc = new RTCPeerConnection({ iceServers: callIceServers });
+    pc.onicecandidate = event => {
+      if (event.candidate && activeCall) callSend({ type:"call-signal", to:activeCall.peer, callId:activeCall.id, signal:{ candidate:event.candidate } });
+    };
+    pc.ontrack = event => {
+      if (!activeCall) return;
+      const stream = event.streams[0];
+      if (activeCall.mode === "video" && stream.getVideoTracks().length) {
+        $("callRemoteVideo").srcObject = stream;
+        $("callRemoteVideo").classList.remove("hidden");
+        $("callAudioAvatar").classList.add("hidden");
+      } else {
+        $("callRemoteAudio").srcObject = stream;
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (!activeCall) return;
+      if (pc.connectionState === "connected") $("callStatus").textContent = "Connected";
+      if (["failed","disconnected"].includes(pc.connectionState)) $("callStatus").textContent = "Connection interrupted…";
+    };
+    activeCall.pc = pc;
+    activeCall.localStream.getTracks().forEach(track => pc.addTrack(track, activeCall.localStream));
+    return pc;
+  }
+  async function beginCall(mode) {
+    const peer = $(""+(mode === "video" ? "videoCallButton" : "voiceCallButton")).dataset.peer;
+    if (!peer) return;
+    if (activeCall) return toast("You are already in a call.");
+    if (!browserSocket || browserSocket.readyState !== WebSocket.OPEN) return toast("Calling server is offline. Try again later.");
+    try {
+      const constraints = { audio:true, video:mode === "video" };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      activeCall = { id:makeId(), peer, mode, role:"caller", localStream:stream, pendingCandidates:[] };
+      if (mode === "video") {
+        $("callLocalVideo").srcObject = stream;
+        $("callLocalVideo").classList.remove("hidden");
+        $("callAudioAvatar").classList.add("hidden");
+      }
+      makeCallPeer();
+      showCallOverlay((mode === "video" ? "Video" : "Voice")+" call · @"+peer, "Calling…");
+      if (!callSend({ type:"call-invite", to:peer, callId:activeCall.id, mode })) endCall(false);
+    } catch (error) {
+      toast(error && error.name === "NotAllowedError" ? "Camera or microphone permission was denied." : "Could not start the call. Check camera and microphone access.");
+    }
+  }
+  async function acceptCall() {
+    if (!activeCall || activeCall.role !== "callee") return;
+    try {
+      activeCall.localStream = await navigator.mediaDevices.getUserMedia({ audio:true, video:activeCall.mode === "video" });
+      if (activeCall.mode === "video") {
+        $("callLocalVideo").srcObject = activeCall.localStream;
+        $("callLocalVideo").classList.remove("hidden");
+        $("callAudioAvatar").classList.add("hidden");
+      }
+      makeCallPeer();
+      $("callAcceptButton").classList.add("hidden");
+      $("callDeclineButton").classList.add("hidden");
+      $("callEndButton").classList.remove("hidden");
+      $("callStatus").textContent = "Connecting…";
+      callSend({ type:"call-accept", to:activeCall.peer, callId:activeCall.id });
+    } catch (error) {
+      toast("Camera or microphone permission is needed to accept this call.");
+      declineCall();
+    }
+  }
+  async function handleCallPacket(packet) {
+    if (packet.type === "peer-unavailable") { toast("@"+packet.to+" is not online for calls."); return; }
+    if (packet.type === "call-invite") {
+      if (activeCall) { callSend({ type:"call-decline", to:packet.from, callId:packet.callId }); return; }
+      activeCall = { id:packet.callId, peer:packet.from, mode:packet.mode === "video" ? "video" : "audio", role:"callee", pendingCandidates:[] };
+      showCallOverlay((activeCall.mode === "video" ? "Incoming video call" : "Incoming voice call")+" · @"+packet.from, "Incoming call");
+      $("callAcceptButton").classList.remove("hidden");
+      $("callDeclineButton").classList.remove("hidden");
+      $("callEndButton").classList.add("hidden");
+      return;
+    }
+    if (!activeCall || packet.callId !== activeCall.id || packet.from !== activeCall.peer) return;
+    if (packet.type === "call-accept" && activeCall.role === "caller") {
+      try {
+        const offer = await activeCall.pc.createOffer();
+        await activeCall.pc.setLocalDescription(offer);
+        callSend({ type:"call-signal", to:activeCall.peer, callId:activeCall.id, signal:{ description:activeCall.pc.localDescription } });
+        $("callStatus").textContent = "Connecting…";
+      } catch { endCall(true); }
+    } else if (packet.type === "call-signal" && packet.signal && activeCall.pc) {
+      try {
+        if (packet.signal.description) {
+          await activeCall.pc.setRemoteDescription(packet.signal.description);
+          if (packet.signal.description.type === "offer") {
+            const answer = await activeCall.pc.createAnswer();
+            await activeCall.pc.setLocalDescription(answer);
+            callSend({ type:"call-signal", to:activeCall.peer, callId:activeCall.id, signal:{ description:activeCall.pc.localDescription } });
+          }
+          for (const candidate of activeCall.pendingCandidates.splice(0)) await activeCall.pc.addIceCandidate(candidate);
+        }
+        if (packet.signal.candidate) {
+          if (activeCall.pc.remoteDescription) await activeCall.pc.addIceCandidate(packet.signal.candidate);
+          else activeCall.pendingCandidates.push(packet.signal.candidate);
+        }
+      } catch (error) { console.warn("Call negotiation failed", error); }
+    } else if (packet.type === "call-decline") {
+      toast("@"+activeCall.peer+" declined the call."); endCall(false);
+    } else if (packet.type === "call-end") {
+      toast("Call ended."); endCall(false);
+    }
+  }
+  function declineCall() {
+    if (!activeCall) return;
+    callSend({ type:"call-decline", to:activeCall.peer, callId:activeCall.id });
+    endCall(false);
+  }
+  function endCall(notify = true) {
+    if (!activeCall) return;
+    const call = activeCall;
+    activeCall = null;
+    if (notify && call.peer) callSend({ type:"call-end", to:call.peer, callId:call.id });
+    if (call.pc) call.pc.close();
+    if (call.localStream) call.localStream.getTracks().forEach(track => track.stop());
+    clearCallUI();
+  }
+  $("voiceCallButton").addEventListener("click", () => beginCall("audio"));
+  $("videoCallButton").addEventListener("click", () => beginCall("video"));
+  $("callAcceptButton").addEventListener("click", acceptCall);
+  $("callDeclineButton").addEventListener("click", declineCall);
+  $("callEndButton").addEventListener("click", () => endCall(true));
+  $("callMuteButton").addEventListener("click", () => {
+    if (!activeCall || !activeCall.localStream) return;
+    const track = activeCall.localStream.getAudioTracks()[0]; if (!track) return;
+    track.enabled = !track.enabled; $("callMuteButton").textContent = track.enabled ? "Mute" : "Unmute";
+  });
+  $("callCameraButton").addEventListener("click", () => {
+    if (!activeCall || !activeCall.localStream) return;
+    const track = activeCall.localStream.getVideoTracks()[0]; if (!track) return;
+    track.enabled = !track.enabled; $("callCameraButton").textContent = track.enabled ? "Camera off" : "Camera on";
+  });
 
   boot();
 })();
