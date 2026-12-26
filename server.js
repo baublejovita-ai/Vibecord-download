@@ -36,12 +36,16 @@ function safeEqual(a, b) {
   const right = Buffer.from(String(b));
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
+function tokenKey(token) {
+  return crypto.createHmac("sha256", SESSION_SECRET).update(token).digest("hex");
+}
 function getSession(req) {
   const token = req.cookies?.[COOKIE_NAME];
   if (!token) return null;
-  const session = sessions.get(token);
+  const key = tokenKey(token);
+  const session = sessions.get(key);
   if (!session || session.expiresAt < Date.now()) {
-    sessions.delete(token);
+    sessions.delete(key);
     return null;
   }
   return session;
@@ -82,7 +86,7 @@ app.post("/api/owner/login", (req, res) => {
   }
 
   const token = crypto.randomBytes(32).toString("base64url");
-  sessions.set(token, { role: "owner", expiresAt: now + SESSION_TTL_MS });
+  sessions.set(tokenKey(token), { role: "owner", expiresAt: now + SESSION_TTL_MS });
   setSessionCookie(res, token);
   return res.json({ authenticated: true });
 });
@@ -94,7 +98,7 @@ app.get("/api/owner/session", (req, res) => {
 
 app.post("/api/owner/logout", (req, res) => {
   const token = req.cookies?.[COOKIE_NAME];
-  if (token) sessions.delete(token);
+  if (token && SESSION_SECRET) sessions.delete(tokenKey(token));
   clearSessionCookie(res);
   return res.json({ ok: true });
 });
