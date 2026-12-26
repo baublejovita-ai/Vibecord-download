@@ -71,7 +71,8 @@ input:focus { border-color: var(--accent); outline: none; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 23px 8px 8px; color: #7e849b; font-size: 10px; font-weight: 850; letter-spacing: .12em; }
 .section-heading button { border: 0; color: var(--muted); background: none; font-size: 18px; }
 .user-panel { display: flex; align-items: center; gap: 9px; padding: 12px 10px; background: #171a25; }
-.avatar { position: relative; flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #8b70ed, #55bce8, #6d63e8); color: #171923; font-weight: 900; }
+.avatar { position: relative; flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; overflow:hidden; background: linear-gradient(135deg, #8b70ed, #55bce8, #6d63e8); color: #171923; font-weight: 900; }
+.avatar img,.profile-avatar-preview img{width:100%;height:100%;object-fit:cover;display:block}.profile-avatar-row{display:flex;align-items:center;gap:14px}.profile-avatar-preview{width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(135deg,#8b70ed,#55bce8,#6d63e8);color:#171923;font-weight:900;font-size:24px}
 .user-meta { flex: 1; min-width: 0; }
 .user-meta strong, .user-meta span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .main-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
@@ -1472,7 +1473,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
           <section id="chatPage" class="chat-page">
             <div id="messageList" class="message-list" aria-live="polite"></div>
             <form id="messageForm" class="message-composer">
-              <button id="attachButton" class="icon-button" type="button" title="Send a GIF" aria-label="Send a GIF">GIF</button>
+              <button id="attachButton" class="icon-button" type="button" title="Send a free GIF" aria-label="Send a free GIF">GIF</button>
               <input id="messageInput" maxlength="1000" placeholder="Message #general" autocomplete="off">
               <button class="send-button" type="submit">Send</button>
             </form>
@@ -1488,7 +1489,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
           <section id="profilePage" class="generic-page hidden">
             <p class="eyebrow">YOUR ACCOUNT</p><h2>Profile & settings</h2>
             <div class="settings-card">
-              <label for="displayNameInput">Display name</label><input id="displayNameInput" maxlength="28">
+              <label>Profile picture</label><div class="profile-avatar-row"><div id="profileAvatarPreview" class="profile-avatar-preview">U</div><div><input id="profileImageInput" type="file" accept="image/*"><button id="removeProfileImageButton" class="ghost-action" type="button">Remove picture</button><p class="ghost-note">Choose an image from your device. JPG, PNG, GIF or WebP · up to 2 MB.</p></div></div><label for="displayNameInput">Display name</label><input id="displayNameInput" maxlength="28">
               <label for="statusInput">Status message</label><input id="statusInput" maxlength="60" placeholder="What are you up to?">
               <div class="feature-settings">
                 <h3>Vibecord Features</h3>
@@ -1683,6 +1684,15 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     return !!currentUser && currentUser.id === "official-vibecord" && ownerAuthenticated;
   }
 
+  function avatarMarkup(user) {
+    const fallback = safeText((user.displayName || user.username || "U").slice(0,1).toUpperCase());
+    const image = typeof user.avatarImage === "string" && user.avatarImage.startsWith("data:image/") ? `<img src="${user.avatarImage}" alt="">` : fallback;
+    return `<div class="avatar">${image}</div>`;
+  }
+  function updateMyAvatar() {
+    $("myAvatar").innerHTML = typeof currentUser.avatarImage === "string" && currentUser.avatarImage.startsWith("data:image/") ? `<img src="${currentUser.avatarImage}" alt="Profile picture">` : safeText((currentUser.displayName || currentUser.username || "U").slice(0,1).toUpperCase());
+  }
+
   function signIn(user) {
     currentUser = user;
     db.servers.forEach(server => { if (server.id === "home") { server.members ||= []; if (!server.members.includes(user.id)) server.members.push(user.id); } });
@@ -1691,7 +1701,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     $("appScreen").classList.remove("hidden");
     document.body.classList.add("vc-app-active");
     $("myName").textContent = user.displayName || user.username;
-    $("myAvatar").textContent = (user.displayName || user.username).slice(0, 1).toUpperCase();
+    updateMyAvatar();
     $("myStatus").textContent = user.status || "Online";
     $("myAvatar").classList.toggle("ghost-invisible", !!user.ghostInvisible);
     renderAll();
@@ -1826,7 +1836,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   }
 
   function openGifPicker() {
-    openModal("Send a GIF", `<p>Paste a direct HTTPS GIF link. This preview displays GIFs from a link; it does not upload files.</p><label for="gifUrlInput">GIF link</label><input id="gifUrlInput" type="url" inputmode="url" placeholder="https://…/animation.gif" maxlength="1500"><p class="gif-feature-note">Use a direct .gif link, or a media.tenor.com / media.giphy.com link.</p><button class="primary-button" id="sendGifButton" type="button">Send GIF</button>`);
+    openModal("Send a free GIF", `<p>GIFs are free for everyone. Paste a direct HTTPS GIF link. This preview displays GIFs from a link; it does not upload files.</p><label for="gifUrlInput">GIF link</label><input id="gifUrlInput" type="url" inputmode="url" placeholder="https://…/animation.gif" maxlength="1500"><p class="gif-feature-note">Use a direct .gif link, or a media.tenor.com / media.giphy.com link.</p><button class="primary-button" id="sendGifButton" type="button">Send GIF</button>`);
     $("sendGifButton").addEventListener("click", () => {
       const url = $("gifUrlInput").value.trim();
       if (!isAllowedGifUrl(url)) return toast("Enter a valid HTTPS direct GIF link.");
@@ -1855,7 +1865,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       const badge = user.appBadge ? '<span class="app-badge">(App)</span>' : "";
       const plus = "";
       article.innerHTML = `
-        <div class="avatar">${safeText((user.displayName || user.username).slice(0, 1).toUpperCase())}</div>
+        ${avatarMarkup(user)}
         <div class="message-body">
           <div class="message-head"><strong>${safeText(user.displayName || user.username)}</strong>${badge}${plus}<time>${safeText(message.time)}</time></div>
         </div>`;
@@ -2109,6 +2119,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   function updateProfileForm() {
     $("displayNameInput").value = currentUser.displayName || currentUser.username;
     $("statusInput").value = currentUser.status || "";
+    $("profileAvatarPreview").innerHTML = currentUser.avatarImage ? `<img src="${currentUser.avatarImage}" alt="Profile picture preview">` : safeText((currentUser.displayName || currentUser.username || "U").slice(0,1).toUpperCase());
   }
 
   function openModal(title, content) {
@@ -2235,7 +2246,8 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     saveDatabase();
     if ($("ghostOpenButton")) $("ghostOpenButton").classList.toggle("hidden", !isAdmin() || !db.featureSettings.ghostTroll);
     $("myName").textContent = currentUser.displayName;
-    $("myAvatar").textContent = currentUser.displayName[0].toUpperCase();
+    updateMyAvatar();
+    $("profileAvatarPreview").innerHTML = currentUser.avatarImage ? `<img src="${currentUser.avatarImage}" alt="Profile picture preview">` : safeText(currentUser.displayName.slice(0,1).toUpperCase());
     $("myStatus").textContent = currentUser.status || "Online";
     toast("Profile settings saved.");
   }
@@ -2490,6 +2502,27 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     });
 
     setupParkour();
+    document.addEventListener("contextmenu", (event) => {
+      if (!event.target.closest("#messageInput")) event.preventDefault();
+    });
+    $("profileImageInput").addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) { toast("Choose an image file."); event.target.value = ""; return; }
+      if (file.size > 2 * 1024 * 1024) { toast("Image must be 2 MB or smaller."); event.target.value = ""; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== "string" || !reader.result.startsWith("data:image/")) return toast("Could not load that image.");
+        currentUser.avatarImage = reader.result; $("profileAvatarPreview").innerHTML = `<img src="${reader.result}" alt="Profile picture preview">`;
+        updateMyAvatar(); saveDatabase(); toast("Profile picture updated.");
+      };
+      reader.onerror = () => toast("Could not read that image."); reader.readAsDataURL(file);
+    });
+    $("removeProfileImageButton").addEventListener("click", () => {
+      delete currentUser.avatarImage; $("profileImageInput").value = "";
+      $("profileAvatarPreview").textContent = (currentUser.displayName || currentUser.username || "U").slice(0,1).toUpperCase();
+      updateMyAvatar(); saveDatabase(); toast("Profile picture removed.");
+    });
     $("authSwitch").addEventListener("click", () => {
       authMode = authMode === "signup" ? "login" : "signup";
       $("authSubmit").textContent = authMode === "signup" ? "Create account" : "Log in";
