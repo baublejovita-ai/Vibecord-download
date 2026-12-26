@@ -11,19 +11,19 @@ app.use(cookieParser());
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
-const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || "";
+const ALLOWED_APP_ORIGINS = new Set(["capacitor://localhost", "http://localhost", "https://localhost"]);
 const COOKIE_NAME = "vibecord_owner_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const sessions = new Map();
 const attempts = new Map();
 
-if (!OWNER_PASSWORD || !SESSION_SECRET || SESSION_SECRET.length < 32 || !FRONTEND_ORIGIN) {
-  console.error("Missing required environment variables: OWNER_PASSWORD, SESSION_SECRET (32+ chars), FRONTEND_ORIGIN.");
+if (!OWNER_PASSWORD || !SESSION_SECRET || SESSION_SECRET.length < 32) {
+  console.error("Missing required environment variables: OWNER_PASSWORD and SESSION_SECRET (32+ chars).");
 }
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || origin === FRONTEND_ORIGIN) return callback(null, true);
+    if (!origin || ALLOWED_APP_ORIGINS.has(origin)) return callback(null, true);
     return callback(new Error("Origin not allowed"));
   },
   credentials: true,
@@ -69,7 +69,7 @@ app.get("/", (_req, res) => res.json({ service: "Vibecord owner authentication",
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
 app.post("/api/owner/login", (req, res) => {
-  if (!OWNER_PASSWORD || SESSION_SECRET.length < 32 || !FRONTEND_ORIGIN) {
+  if (!OWNER_PASSWORD || SESSION_SECRET.length < 32) {
     return res.status(503).json({ authenticated: false, error: "Owner login server is not configured yet." });
   }
   const ip = req.ip || "unknown";
