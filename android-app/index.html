@@ -2329,9 +2329,9 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
         host.querySelectorAll("[data-spooky]").forEach(b => b.addEventListener("click", () => playSpooky(b.dataset.spooky)));
         $("stopSpooky").addEventListener("click", stopSpooky);
       } else {
-        const server=currentServer(); const memberIds=Array.isArray(server?.members)?server.members:(db.serverMembers?.[currentServerId]||[]); const groupMembers=memberIds.map(id=>userById(id)).filter(Boolean); host.innerHTML = `<div class="ghost-tool"><div><strong>Invisible profile</strong><p>Hide your online indicator. This is a local preview.</p></div><button id="ghostInvisible" class="ghost-switch ${currentUser.ghostInvisible ? "on" : ""}" role="switch" aria-checked="${!!currentUser.ghostInvisible}" aria-label="Toggle invisible profile"></button></div><div class="ghost-tool"><div><strong>Fake group kick</strong><p>Only names listed as members of this selected group are accepted. No one is removed.</p></div></div><label for="ghostKickUser">Group member username</label><select id="ghostKickUser"><option value="">Choose a member</option>${groupMembers.filter(u=>u.id!==currentUser.id).map(u=>`<option value="${safeText(u.username)}">${safeText(u.username)}</option>`).join("")}</select><label for="ghostKickTime">Fake notice duration</label><select id="ghostKickTime"><option>10 seconds</option><option>1 minute</option><option>5 minutes</option><option>1 hour</option></select><button id="ghostFakeKick" class="ghost-action">Preview fake kick notice</button><div class="ghost-tool"><div><strong>Fake display name</strong><p>Temporary display name preview. It does not grant Plus or change another account.</p></div></div><input id="ghostFakeName" maxlength="28" placeholder="Enter a display name"><button id="ghostApplyName" class="ghost-action">Apply display name</button><button id="ghostRestoreName" class="ghost-action">Restore original display name</button><p class="ghost-note">These are playful local effects, not real moderation actions. Group membership must be recorded for the fake kick selector to show members.</p>`;
+        const server=currentServer(); const memberIds=Array.isArray(server?.members)?server.members:(db.serverMembers?.[currentServerId]||[]); const groupMembers=memberIds.map(id=>userById(id)).filter(Boolean); host.innerHTML = `<div class="ghost-tool"><div><strong>Invisible profile</strong><p>Local avatar effect only. It does not hide your online status from other members.</p></div><button id="ghostInvisible" class="ghost-switch ${currentUser.ghostInvisible ? "on" : ""}" role="switch" aria-checked="${!!currentUser.ghostInvisible}" aria-label="Toggle invisible profile"></button></div><div class="ghost-tool"><div><strong>Group kick (server support required)</strong><p>Unavailable until server-side group membership and moderation are connected. This button will not claim to kick anyone.</p></div></div><label for="ghostKickUser">Group member username</label><select id="ghostKickUser"><option value="">Choose a member</option>${groupMembers.filter(u=>u.id!==currentUser.id).map(u=>`<option value="${safeText(u.username)}">${safeText(u.username)}</option>`).join("")}</select><label for="ghostKickTime">Fake notice duration</label><select id="ghostKickTime"><option>10 seconds</option><option>1 minute</option><option>5 minutes</option><option>1 hour</option></select><button id="ghostFakeKick" class="ghost-action" disabled title="Server-side moderation is not connected">Kick unavailable</button><div class="ghost-tool"><div><strong>Fake display name</strong><p>Temporary display name preview. It does not grant Plus or change another account.</p></div></div><input id="ghostFakeName" maxlength="28" placeholder="Enter a display name"><button id="ghostApplyName" class="ghost-action">Apply display name</button><button id="ghostRestoreName" class="ghost-action">Restore original display name</button><p class="ghost-note">These are playful local effects, not real moderation actions. Group membership must be recorded for the fake kick selector to show members.</p>`;
         const sw = $("ghostInvisible");
-        sw.addEventListener("click", () => { currentUser.ghostInvisible = !currentUser.ghostInvisible; sw.classList.toggle("on", currentUser.ghostInvisible); sw.setAttribute("aria-checked", String(currentUser.ghostInvisible)); $("myAvatar").classList.toggle("ghost-invisible", currentUser.ghostInvisible); saveDatabase(); toast(currentUser.ghostInvisible ? "Invisible profile preview enabled." : "Invisible profile preview disabled."); });
+        sw.addEventListener("click", () => { currentUser.ghostInvisible = !currentUser.ghostInvisible; sw.classList.toggle("on", currentUser.ghostInvisible); sw.setAttribute("aria-checked", String(currentUser.ghostInvisible)); $("myAvatar").classList.toggle("ghost-invisible", currentUser.ghostInvisible); saveDatabase(); toast(currentUser.ghostInvisible ? "Local avatar effect enabled; online status is still visible." : "Local avatar effect disabled."); });
         $("ghostFakeKick").addEventListener("click", () => { const name = $("ghostKickUser").value.trim(); if (!name) return toast("Choose a member of this group first."); const ids=Array.isArray(currentServer()?.members)?currentServer().members:(db.serverMembers?.[currentServerId]||[]); const member=ids.map(id=>userById(id)).find(u=>u&&u.username.toLowerCase()===name.toLowerCase()); if(!member)return toast("That user is not recorded as a member of this group."); toast(`Pretend kick preview for ${name}: ${$("ghostKickTime").value}. Nobody was removed.`); });
         $("ghostApplyName").addEventListener("click", () => { const name = $("ghostFakeName").value.trim(); if (!name) return toast("Enter a display name first."); if(!currentUser.ghostOriginalDisplayName) currentUser.ghostOriginalDisplayName=currentUser.displayName; currentUser.displayName = name; saveDatabase(); $("myName").textContent = name; $("myAvatar").textContent = name[0].toUpperCase(); toast("Temporary display name applied."); });
         $("ghostRestoreName").addEventListener("click",()=>{if(!currentUser.ghostOriginalDisplayName)return toast("No saved original display name.");currentUser.displayName=currentUser.ghostOriginalDisplayName;delete currentUser.ghostOriginalDisplayName;saveDatabase();$("myName").textContent=currentUser.displayName;$("myAvatar").textContent=currentUser.displayName[0].toUpperCase();toast("Original display name restored.");});
@@ -2342,19 +2342,58 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     renderTab("sounds");
   }
 
-  let spookyOscillators = [];
-  function stopSpooky() { spookyOscillators.forEach(o => { try { o.stop(); } catch(e) {} }); spookyOscillators = []; }
+  let spookyNodes = [];
+  let spookyContext = null;
+  function stopSpooky() {
+    spookyNodes.forEach(node => { try { node.stop?.(); } catch(e) {} });
+    spookyNodes = [];
+    if (spookyContext) { const old = spookyContext; spookyContext = null; old.close().catch(()=>{}); }
+  }
   function playSpooky(kind) {
     stopSpooky();
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return toast("Audio preview is not supported in this browser.");
-    const ctx = new Ctx();
-    const makeTone = (freq, start, duration, type="sine", volume=.07) => { const osc=ctx.createOscillator(), gain=ctx.createGain(); osc.type=type; osc.frequency.setValueAtTime(freq,ctx.currentTime+start); gain.gain.setValueAtTime(.001,ctx.currentTime+start); gain.gain.exponentialRampToValueAtTime(volume,ctx.currentTime+start+.04); gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+start+duration); osc.connect(gain); gain.connect(ctx.destination); osc.start(ctx.currentTime+start); osc.stop(ctx.currentTime+start+duration+.05); spookyOscillators.push(osc); };
-    if(kind==="whisper"){ makeTone(260,0,1.1,"triangle",.035); makeTone(310,.35,.9,"sine",.025); }
-    if(kind==="riser"){ makeTone(110,0,1.5,"sawtooth",.035); }
-    if(kind==="knock"){ [0,.24,.48].forEach(t=>makeTone(95,t,.12,"triangle",.12)); }
-    if(kind==="sting"){ makeTone(660,0,.18,"square",.045); makeTone(220,.16,.75,"sawtooth",.055); }
-    setTimeout(()=>{ctx.close().catch(()=>{}); spookyOscillators=[];},1900);
+    if (!Ctx) return toast("Audio preview is not supported on this device.");
+    const ctx = spookyContext = new Ctx();
+    const master = ctx.createGain(); master.gain.value = 0.62; master.connect(ctx.destination);
+    const keep = node => { spookyNodes.push(node); return node; };
+    const tone = (freq, start, duration, wave="sine", volume=.12, endFreq=freq) => {
+      const osc=keep(ctx.createOscillator()), gain=ctx.createGain(), filter=ctx.createBiquadFilter();
+      osc.type=wave; osc.frequency.setValueAtTime(freq,ctx.currentTime+start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),ctx.currentTime+start+duration);
+      filter.type="lowpass"; filter.frequency.value=2400;
+      gain.gain.setValueAtTime(.0001,ctx.currentTime+start);
+      gain.gain.exponentialRampToValueAtTime(volume,ctx.currentTime+start+.035);
+      gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+start+duration);
+      osc.connect(filter); filter.connect(gain); gain.connect(master);
+      osc.start(ctx.currentTime+start); osc.stop(ctx.currentTime+start+duration+.03);
+    };
+    const noise = (start,duration,volume,cutoff=900,kind="bandpass") => {
+      const length=Math.ceil(ctx.sampleRate*duration), buffer=ctx.createBuffer(1,length,ctx.sampleRate), data=buffer.getChannelData(0);
+      for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*(1-i/length);
+      const src=keep(ctx.createBufferSource()), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+      src.buffer=buffer; filter.type=kind; filter.frequency.value=cutoff; filter.Q.value=0.8;
+      gain.gain.setValueAtTime(.0001,ctx.currentTime+start);
+      gain.gain.exponentialRampToValueAtTime(volume,ctx.currentTime+start+.025);
+      gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+start+duration);
+      src.connect(filter); filter.connect(gain); gain.connect(master);
+      src.start(ctx.currentTime+start); src.stop(ctx.currentTime+start+duration+.02);
+    };
+    if(kind==="whisper"){
+      noise(0,1.35,.055,720); noise(.18,1.05,.035,1450);
+      tone(185,0,1.25,"triangle",.025,235); tone(92,.12,1.15,"sine",.018,78);
+    } else if(kind==="riser"){
+      noise(0,1.9,.045,1200,"highpass"); tone(48,0,1.85,"sawtooth",.045,210);
+      tone(72,.3,1.5,"sine",.035,310);
+    } else if(kind==="knock"){
+      [0,.28,.61].forEach((t,i)=>{ tone(78,t,.19,"sine",.20,42); noise(t,.13,.11,420); tone(155,t,.08,"triangle",.055,95); });
+    } else if(kind==="sting"){
+      noise(0,.22,.07,1900,"highpass"); tone(880,0,.12,"sine",.11,540);
+      tone(196,.10,.95,"sawtooth",.12,38); tone(98,.14,1.05,"sine",.09,31);
+      noise(.12,.75,.035,360);
+    }
+    const finish = 2200;
+    setTimeout(()=>{ if(spookyContext===ctx) stopSpooky(); },finish);
+    if(ctx.state==="suspended") ctx.resume().catch(()=>{});
   }
 
   function openAdmin() {
