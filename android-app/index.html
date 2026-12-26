@@ -1890,24 +1890,6 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     }
   }
 
-  function openGifPicker() {
-    openModal("Send a free GIF", `<p>GIFs are free for everyone. Paste a direct HTTPS GIF link. This preview displays GIFs from a link; it does not upload files.</p><label for="gifUrlInput">GIF link</label><input id="gifUrlInput" type="url" inputmode="url" placeholder="https://…/animation.gif" maxlength="1500"><p class="gif-feature-note">Use a direct .gif link, or a media.tenor.com / media.giphy.com link.</p><button class="primary-button" id="sendGifButton" type="button">Send GIF</button>`);
-    $("sendGifButton").addEventListener("click", () => {
-      const url = $("gifUrlInput").value.trim();
-      if (!isAllowedGifUrl(url)) return toast("Enter a valid HTTPS direct GIF link.");
-      const dm = $("messageForm").dataset.dmKey;
-      const message = { id: makeId(), userId: currentUser.id, text: "", gifUrl: url, time: now() };
-      if (dm) {
-        db.dms[dm] ||= []; db.dms[dm].push(message); db.dms[dm] = db.dms[dm].slice(-250); saveDatabase(); renderDmMessages(dm);
-      } else {
-        const key = channelMessageKey(); db.messages[key] ||= []; db.messages[key].push(message); db.messages[key] = db.messages[key].slice(-250); saveDatabase(); renderMessages();
-        if (browserSocket && browserSocket.readyState === WebSocket.OPEN) sendBrowserSocketMessage({ type: "chat", channelId: key, sender: currentUser.displayName || currentUser.username, text: "", gifUrl: url });
-        else if (browserWsUrl) toast("GIF saved on this device. The chat server is offline.");
-      }
-      closeModal(); toast("GIF added to the conversation.");
-    });
-  }
-
   function renderMessages() {
     const list = $("messageList");
     if (!list) return;
