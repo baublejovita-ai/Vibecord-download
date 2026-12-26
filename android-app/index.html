@@ -1472,7 +1472,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
           <section id="chatPage" class="chat-page">
             <div id="messageList" class="message-list" aria-live="polite"></div>
             <form id="messageForm" class="message-composer">
-              <button id="attachButton" class="icon-button" type="button" title="Send a GIF (Plus feature)" aria-label="Send a GIF">GIF</button>
+              <button id="attachButton" class="icon-button" type="button" title="Send a GIF" aria-label="Send a GIF">GIF</button>
               <input id="messageInput" maxlength="1000" placeholder="Message #general" autocomplete="off">
               <button class="send-button" type="submit">Send</button>
             </form>
@@ -1508,7 +1508,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
               <label class="check-row"><input id="vcReducedMotion" type="checkbox"> Reduce animations</label>
               <label class="check-row"><input id="vcCompact" type="checkbox"> Compact message spacing</label>
               <div class="settings-divider"></div>
-              <div class="settings-section-head"><div><p class="eyebrow">NAVIGATION</p><h3>Quick navigation bar</h3><p class="ghost-note">Show or hide the floating More, Back and Membership bar at the bottom of Vibecord.</p></div></div>
+              <div class="settings-section-head"><div><p class="eyebrow">NAVIGATION</p><h3>Quick navigation bar</h3><p class="ghost-note">Show or hide the floating More and Back bar at the bottom of Vibecord.</p></div></div>
               <label class="check-row"><input id="vcBottomBarEnabled" type="checkbox" checked> Enable bottom navigation bar</label>
               <p class="ghost-note">You can change this any time from Settings. Your choice is saved on this device.</p>
               <p class="ghost-note">These preferences are saved on this device.</p>
@@ -1826,11 +1826,6 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   }
 
   function openGifPicker() {
-    if (!hasPlusAccess()) {
-      openModal("GIFs are a Plus feature", `<p>Sending GIFs is included with Vibecord Plus.</p><p class="gif-feature-note">Plus is planned at €11.53/month with a 7-day free trial. Membership activation and billing are not enabled in this preview.</p><button class="primary-button" id="gifSeePlus" type="button">View Plus</button>`);
-      $("gifSeePlus").addEventListener("click", () => { closeModal(); showPage("memberships"); });
-      return;
-    }
     openModal("Send a GIF", `<p>Paste a direct HTTPS GIF link. This preview displays GIFs from a link; it does not upload files.</p><label for="gifUrlInput">GIF link</label><input id="gifUrlInput" type="url" inputmode="url" placeholder="https://…/animation.gif" maxlength="1500"><p class="gif-feature-note">Use a direct .gif link, or a media.tenor.com / media.giphy.com link.</p><button class="primary-button" id="sendGifButton" type="button">Send GIF</button>`);
     $("sendGifButton").addEventListener("click", () => {
       const url = $("gifUrlInput").value.trim();
