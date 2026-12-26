@@ -2801,6 +2801,74 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
 
   // WebRTC voice/video calls. Camera and microphone permissions are requested only after the user starts or accepts a call.
   let activeCall = null;
+  // Vibecord Dream Call — original incoming-call ringtone, synthesized locally so it works offline.
+  let dreamCallContext = null;
+  let dreamCallTimers = [];
+  let dreamCallPlaying = false;
+  function stopDreamCall() {
+    dreamCallPlaying = false;
+    dreamCallTimers.forEach(timer => clearTimeout(timer));
+    dreamCallTimers = [];
+    if (dreamCallContext) {
+      try { dreamCallContext.close(); } catch {}
+      dreamCallContext = null;
+    }
+  }
+  async function startDreamCall() {
+    stopDreamCall();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      dreamCallContext = new AudioCtx();
+      await dreamCallContext.resume();
+      dreamCallPlaying = true;
+      const ctx = dreamCallContext;
+      const notes = [
+        [587.33,0.00],[739.99,0.25],[880.00,0.50],[659.25,0.82],
+        [1108.73,1.12],[1174.66,1.40],[987.77,1.72],[880.00,2.02],
+        [739.99,2.34],[880.00,2.62],[1174.66,2.92]
+      ];
+      const ringLength = 3.65;
+      const playBell = (frequency, startAt) => {
+        [1, 2.01, 3.98].forEach((partial, index) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const volume = index === 0 ? 0.105 : index === 1 ? 0.027 : 0.009;
+          osc.type = index === 0 ? "sine" : "triangle";
+          osc.frequency.value = frequency * partial;
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + (index === 0 ? 0.72 : 0.42));
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(startAt); osc.stop(startAt + 0.75);
+        });
+      };
+      const playPhrase = () => {
+        if (!dreamCallPlaying || ctx.state === "closed") return;
+        const start = ctx.currentTime + 0.06;
+        // A soft warm chord underneath the glass-bell melody.
+        [146.83, 185.00, 220.00].forEach((frequency, index) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine"; osc.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(index === 0 ? 0.018 : 0.010, start + 0.45);
+          gain.gain.setTargetAtTime(0.0001, start + 2.7, 0.35);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(start); osc.stop(start + 3.8);
+        });
+        notes.forEach(([frequency, offset]) => playBell(frequency, start + offset));
+        if (dreamCallPlaying) {
+          const timer = setTimeout(playPhrase, ringLength * 1000 + 500);
+          dreamCallTimers.push(timer);
+        }
+      };
+      playPhrase();
+    } catch (error) {
+      stopDreamCall();
+      console.info("Dream Call audio could not start on this device.");
+    }
+  }
   const callIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
   function callSend(packet) {
     if (!browserSocket || browserSocket.readyState !== WebSocket.OPEN) {
@@ -2876,6 +2944,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     }
   }
   async function acceptCall() {
+    stopDreamCall();
     if (!activeCall || activeCall.role !== "callee") return;
     try {
       activeCall.localStream = await navigator.mediaDevices.getUserMedia({ audio:true, video:activeCall.mode === "video" });
@@ -2901,6 +2970,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       if (activeCall) { callSend({ type:"call-decline", to:packet.from, callId:packet.callId }); return; }
       activeCall = { id:packet.callId, peer:packet.from, mode:packet.mode === "video" ? "video" : "audio", role:"callee", pendingCandidates:[] };
       showCallOverlay((activeCall.mode === "video" ? "Incoming video call" : "Incoming voice call")+" · @"+packet.from, "Incoming call");
+      startDreamCall();
       $("callAcceptButton").classList.remove("hidden");
       $("callDeclineButton").classList.remove("hidden");
       $("callEndButton").classList.add("hidden");
@@ -2937,11 +3007,13 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     }
   }
   function declineCall() {
+    stopDreamCall();
     if (!activeCall) return;
     callSend({ type:"call-decline", to:activeCall.peer, callId:activeCall.id });
     endCall(false);
   }
   function endCall(notify = true) {
+    stopDreamCall();
     if (!activeCall) return;
     const call = activeCall;
     activeCall = null;
