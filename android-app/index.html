@@ -2822,6 +2822,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   let dreamCallContext = null;
   let dreamCallTimers = [];
   let dreamCallPlaying = false;
+  let dreamCallLoops = 0;
   function stopDreamCall() {
     dreamCallPlaying = false;
     dreamCallTimers.forEach(timer => clearTimeout(timer));
@@ -2839,6 +2840,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       dreamCallContext = new AudioCtx();
       await dreamCallContext.resume();
       dreamCallPlaying = true;
+      dreamCallLoops = 0;
       const ctx = dreamCallContext;
       const notes = [
         [587.33,0.00],[739.99,0.25],[880.00,0.50],[659.25,0.82],
@@ -2862,6 +2864,13 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       };
       const playPhrase = () => {
         if (!dreamCallPlaying || ctx.state === "closed") return;
+        dreamCallLoops += 1;
+        if (activeCall && activeCall.role === "caller" && dreamCallLoops > 10) {
+          stopDreamCall();
+          toast("No answer after 10 Dream Call rings. Call ended.");
+          endCall(true);
+          return;
+        }
         const start = ctx.currentTime + 0.06;
         // A soft warm chord underneath the glass-bell melody.
         [146.83, 185.00, 220.00].forEach((frequency, index) => {
