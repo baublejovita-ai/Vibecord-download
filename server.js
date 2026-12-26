@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import crypto from "node:crypto";
+import { createServer } from "node:http";
+import { WebSocketServer, WebSocket } from "ws";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -113,4 +115,58 @@ app.post("/api/owner/logout", (req, res) => {
   return res.json({ ok: true });
 });
 
-app.listen(PORT, () => console.log(`Vibecord auth server listening on ${PORT}`));
+
+const httpServer = createServer(app);
+const wss = new WebSocketServer({ server: httpServer, path: "/ws", maxPayload: 16 * 1024 });
+const onlineUsers = new Map();
+
+function sendPacket(socket, packet) {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet));
+}
+wss.on("connection", (socket) => {
+  socket.isAlive = true;
+  socket.on("pong", () => { socket.isAlive = true; });
+  socket.on("message", (raw) => {
+    let packet;
+    try { packet = JSON.parse(raw.toString()); } catch { return; }
+    if (!packet || typeof packet.type !== "string") return;
+    if (packet.type === "join") {
+      const username = String(packet.username || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+      if (!username) return sendPacket(socket, { type: "error", message: "A valid username is required." });
+      if (socket.username && onlineUsers.get(socket.username) === socket) onlineUsers.delete(socket.username);
+      socket.username = username;
+      onlineUsers.set(username, socket);
+      sendPacket(socket, { type: "ready", username });
+      return;
+    }
+    const target = String(packet.to || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+    if (!socket.username || !target || target === socket.username) return;
+    const recipient = onlineUsers.get(target);
+    if (!recipient || recipient.readyState !== WebSocket.OPEN) {
+      return sendPacket(socket, { type: "peer-unavailable", to: target });
+    }
+    const allowed = new Set(["call-invite", "call-accept", "call-decline", "call-end", "call-signal"]);
+    if (!allowed.has(packet.type)) return;
+    const outgoing = { type: packet.type, from: socket.username };
+    if (packet.callId) outgoing.callId = String(packet.callId).slice(0, 64);
+    if (packet.mode) outgoing.mode = packet.mode === "video" ? "video" : "audio";
+    if (packet.signal && typeof packet.signal === "object") outgoing.signal = packet.signal;
+    sendPacket(recipient, outgoing);
+  });
+  socket.on("close", () => {
+    if (socket.username && onlineUsers.get(socket.username) === socket) onlineUsers.delete(socket.username);
+  });
+  socket.on("error", () => {
+    if (socket.username && onlineUsers.get(socket.username) === socket) onlineUsers.delete(socket.username);
+  });
+});
+const heartbeat = setInterval(() => {
+  wss.clients.forEach((socket) => {
+    if (!socket.isAlive) { socket.terminate(); return; }
+    socket.isAlive = false;
+    socket.ping();
+  });
+}, 30000);
+wss.on("close", () => clearInterval(heartbeat));
+httpServer.listen(PORT, () => console.log(`Vibecord server listening on ${PORT}`));
+
