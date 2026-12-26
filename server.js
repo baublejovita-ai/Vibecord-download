@@ -11,7 +11,10 @@ app.use(cookieParser());
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
-const ALLOWED_APP_ORIGINS = new Set(["capacitor://localhost", "http://localhost", "https://localhost"]);
+const ALLOWED_APP_ORIGINS = new Set(["capacitor://localhost", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1"]);
+function isAllowedAppOrigin(origin) {
+  return !origin || origin === "null" || ALLOWED_APP_ORIGINS.has(origin) || /^https?:\\/\\/localhost(?::\\d+)?$/.test(origin) || /^https?:\\/\\/127\\.0\\.0\\.1(?::\\d+)?$/.test(origin);
+}
 const COOKIE_NAME = "vibecord_owner_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const sessions = new Map();
@@ -23,7 +26,7 @@ if (!OWNER_PASSWORD || !SESSION_SECRET || SESSION_SECRET.length < 32) {
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || ALLOWED_APP_ORIGINS.has(origin)) return callback(null, true);
+    if (isAllowedAppOrigin(origin)) return callback(null, true);
     return callback(new Error("Origin not allowed"));
   },
   credentials: true,
