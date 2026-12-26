@@ -1894,6 +1894,9 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   function renderMessages() {
     const list = $("messageList");
     if (!list) return;
+    const inDirectMessage = currentChannel.startsWith("dm:");
+    $("voiceCallButton").classList.toggle("hidden", !inDirectMessage);
+    $("videoCallButton").classList.toggle("hidden", !inDirectMessage);
     const messages = db.messages[channelMessageKey()] || [];
     list.innerHTML = "";
     messages.forEach((message) => {
