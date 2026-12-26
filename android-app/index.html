@@ -2609,7 +2609,8 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
           signIn(official);
           return;
         } catch (networkError) {
-          error.textContent = "Can't reach the Vibecord server. Please try again when it is online.";
+          const reason = networkError && networkError.message ? String(networkError.message) : "Unknown network error";
+          error.textContent = "Owner login connection failed (" + (networkError && networkError.name ? networkError.name : "Error") + "): " + reason.slice(0, 180) + ".";
           return;
         } finally {
           submit.disabled = false;
