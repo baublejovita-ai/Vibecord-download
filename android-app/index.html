@@ -1390,6 +1390,17 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
 }
 @media(prefers-reduced-motion:reduce) { .vc-bottom-drawer,.vc-more-trigger,.vc-bottom-action,.vc-bottom-item { transition:none; } }
 
+
+.parkour-shell{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--panel);display:grid;gap:12px}
+.parkour-hud,.parkour-unlock{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.parkour-hud span,.parkour-unlock span{color:var(--muted);font-size:13px}
+#parkourCanvas{display:block;width:100%;height:auto;max-height:430px;border:1px solid var(--line);border-radius:12px;background:#11152b;touch-action:none}
+.parkour-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+.parkour-controls button{min-width:76px;padding:11px 15px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--text);font-weight:750;touch-action:none}
+.parkour-controls button:active{transform:translateY(1px);background:var(--accent)}
+.parkour-unlock{padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.parkour-unlock button:disabled{opacity:.45;cursor:not-allowed}
+
 </style>
 </head>
 <body>
@@ -1434,7 +1445,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
           <button class="nav-item" data-page="friends">♧ <span>Friends</span><span id="friendCount" class="count">0</span></button>
           <button class="nav-item" data-page="discover">◇ <span>Discover</span></button>
           <button class="nav-item" data-page="updates">↗ <span>Update Log</span></button>
-          <button class="nav-item" data-page="memberships">✦ <span>Memberships</span></button>
+          <button class="nav-item" data-page="minigame">🏁 <span>Reach the Owner</span></button>
           <div class="section-heading"><span>CHANNELS</span><button id="addChannelButton" title="Add channel">+</button></div>
           <div id="channelList" class="channel-list"></div>
           <div class="section-heading"><span>DIRECT MESSAGES</span><button id="newDmButton" title="New message">+</button></div>
@@ -1514,46 +1525,20 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
               <div class="settings-actions"><button id="vcExportData" class="secondary-button" type="button">Export my data</button><button id="vcAboutButton" class="secondary-button" type="button">About Vibecord</button></div>
             </div>
           </section>
-          <section id="membershipsPage" class="generic-page hidden">
-            <p class="eyebrow">MAKE VIBECORD YOURS</p>
-            <h2>Vibecord Memberships</h2>
-            <p class="muted membership-intro">Choose the membership that fits your community. These are the current planned offers; checkout is not enabled in this preview.</p>
-            <div class="membership-grid">
-              <article class="membership-card fast-card">
-                <div class="membership-mark fast-mark" aria-hidden="true">ϟ</div>
-                <p class="membership-kicker">QUICK THANK-YOU</p><h3>Vibecord Fast</h3>
-                <div class="membership-price">€4.99 <span>/ week</span></div>
-                <ul><li>Fast member badge</li><li>Thank-you theme</li></ul>
-                <button class="secondary-button membership-action" type="button" data-plan="Fast">View Fast</button>
-              </article>
-              <article class="membership-card plus-card">
-                <div class="membership-mark plus-mark" aria-hidden="true">+</div>
-                <p class="membership-kicker">7-DAY FREE TRIAL</p><h3>Vibecord Plus</h3>
-                <div class="membership-price">€11.53 <span>/ month after trial</span></div>
-                <ul><li>GIF messaging</li><li>Access to every Plus feature</li><li>Plus member badge</li><li>7 days free before billing starts</li></ul>
-                <button class="primary-button membership-action" type="button" data-plan="Plus">Explore Plus</button>
-                <p class="membership-footnote">The trial and recurring billing are not active yet. Any future checkout must show the renewal date, price and cancellation terms before confirmation.</p>
-              </article>
-              <article class="membership-card pro-card">
-                <div class="membership-mark pro-mark" aria-hidden="true">◇</div>
-                <p class="membership-kicker">PREMIUM ACCESS</p><h3>Vibecord Pro</h3>
-                <div class="membership-price">€165 <span>/ year</span></div>
-                <ul><li>Every feature</li><li>Early access to updates</li><li>Access to talk to the owner</li></ul>
-                <button class="secondary-button membership-action" type="button" data-plan="Pro">View Pro</button>
-              </article>
-              <article class="membership-card black-card">
-                <div class="membership-mark black-mark" aria-hidden="true">V</div>
-                <p class="membership-kicker">DARK EDITION</p><h3>Black Vibecord</h3>
-                <div class="membership-price">20% <span>launch discount</span></div>
-                <ul><li>Exclusive black look</li><li>Launch offer: 20% off</li><li>Availability and final price to be announced</li></ul>
-                <button class="secondary-button membership-action" type="button" data-plan="Black Vibecord">View Black</button>
-              </article>
+          <section id="minigamePage" class="generic-page hidden">
+            <div class="page-heading"><div><p class="eyebrow">VIBECORD PARKOUR</p><h2>Reach the Vibecord Owner</h2></div><span class="status-chip">2D minigame</span></div>
+            <p class="muted">Start at the lobby entrance, cross the increasingly tricky platforms, and reach the finish to unlock the owner conversation for 24 hours.</p>
+            <div class="parkour-shell">
+              <div class="parkour-hud"><strong id="parkourStage">Stage 1 · Lobby</strong><span id="parkourStatus" aria-live="polite">Reach the finish flag!</span></div>
+              <canvas id="parkourCanvas" width="900" height="420" aria-label="2D parkour game"></canvas>
+              <div class="parkour-controls"><button type="button" id="parkourLeft">◀ Left</button><button type="button" id="parkourJump">⬆ Jump</button><button type="button" id="parkourRight">Right ▶</button><button type="button" id="parkourRestart">Restart</button></div>
+              <div class="parkour-unlock"><span id="ownerUnlockText">Finish the parkour to unlock owner chat for 24 hours.</span><button type="button" id="ownerChatButton" class="primary-button" disabled>Open owner chat</button></div>
+              <p class="tiny muted">Controls: A/D or ←/→ to move, Space to jump. On phones, use the buttons. Progress and the 24-hour unlock are stored on this device in this version.</p>
             </div>
-            <div class="membership-notice"><strong>Preview only — no payments are collected.</strong><span>Membership status, free trials, renewals, refunds and purchases will only work after secure server-side billing is implemented and tested. Never enter payment details in this preview.</span></div>
           </section>
           <section id="updatesPage" class="generic-page hidden">
             <p class="eyebrow">WHAT'S NEW</p><h2>Vibecord Update Log</h2>
-            <div class="update-card"><div class="update-card-top"><strong>Vibecord 2027 · Upgrade in progress</strong><span class="status-chip">Preview</span></div><p class="muted">The next generation of Vibecord is being prepared. These are planned improvements, not a claim that every feature is already live.</p><ul><li>Cleaner purple-and-blue visual identity.</li><li>More complete appearance and accessibility preferences.</li><li>Account and data controls made easier to find.</li><li>Membership lineup planned: Fast, Plus, Pro and Black Vibecord.</li><li>Continued improvements to chats, friends and communities.</li></ul></div>
+            <div class="update-card"><div class="update-card-top"><strong>Vibecord 2027 · Upgrade in progress</strong><span class="status-chip">Preview</span></div><p class="muted">The next generation of Vibecord is being prepared. These are planned improvements, not a claim that every feature is already live.</p><ul><li>Cleaner purple-and-blue visual identity.</li><li>More complete appearance and accessibility preferences.</li><li>Account and data controls made easier to find.</li><li>Memberships have been removed; Vibecord features are free in this build.</li><li>Continued improvements to chats, friends and communities.</li></ul></div>
             <div class="update-card"><div class="update-card-top"><strong>Previous improvements</strong><span class="status-chip">Available</span></div><ul><li>Reserved usernames are blocked during sign-up, without blocking existing-account login.</li><li>Owner login uses the server endpoint rather than a password embedded in the page.</li><li>Local chat history, friend list and community tools remain part of the prototype.</li></ul></div>
           </section>
         </div>
@@ -1570,7 +1555,6 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       </div>
       <div class="vc-bottom-actions">
         <button id="vcBackButton" class="vc-bottom-action" type="button">← Back</button>
-        <button id="vcMembershipButton" class="vc-bottom-action membership" type="button">✦ Membership</button>
       </div>
     </nav>
   </div>
@@ -1811,7 +1795,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     });
   }
 
-  function hasPlusAccess() { return !!currentUser && (currentUser.plus === true || currentUser.role === "admin"); }
+  function hasPlusAccess() { return !!currentUser; }
 
   function isAllowedGifUrl(raw) {
     try {
@@ -1970,7 +1954,7 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
   function showPage(page) {
     if (page !== currentPage) previousPage = currentPage;
     currentPage = page;
-    ["chat", "friends", "discover", "profile", "updates", "memberships"].forEach((name) => {
+    ["chat", "friends", "discover", "profile", "updates", "minigame"].forEach((name) => {
       const node = $(`${name}Page`);
       if (node) node.classList.toggle("hidden", name !== page);
     });
@@ -1980,13 +1964,84 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
     document.querySelectorAll("[data-bottom-page]").forEach((button) => {
       button.classList.toggle("active", button.dataset.bottomPage === page);
     });
-    const titles = { chat: "Chat", friends: "Friends", discover: "Discover", profile: "Profile & settings", updates: "Update Log", memberships: "Memberships" };
+    const titles = { chat: "Chat", friends: "Friends", discover: "Discover", profile: "Profile & settings", updates: "Update Log", minigame: "Reach the Owner" };
     $("contextTitle").textContent = titles[page] || page;
-    $("contextIcon").textContent = page === "chat" ? "#" : page === "updates" ? "↗" : page === "memberships" ? "✦" : "◇";
+    $("contextIcon").textContent = page === "chat" ? "#" : page === "updates" ? "↗" : page === "minigame" ? "🏁" : "◇";
     $("contextSubtitle").textContent = page === "chat" ? "Welcome to Vibecord" : "";
     if ($("ghostOpenButton")) $("ghostOpenButton").classList.toggle("hidden", !(page === "chat" && isAdmin() && db.featureSettings?.ghostTroll));
     if (page === "friends") renderFriends();
     if (page === "discover") renderDiscover();
+    if (page === "minigame") startParkour();
+  }
+
+
+  const OWNER_UNLOCK_KEY = "vibecord_owner_chat_until_v1";
+  let parkourFrame = 0, parkourRunning = false, parkourState = null;
+  const parkourKeys = { left:false, right:false, jump:false };
+  function ownerChatUntil(){ return Number(localStorage.getItem(OWNER_UNLOCK_KEY)||0); }
+  function updateOwnerUnlock(){
+    const unlocked = ownerChatUntil() > Date.now();
+    const remaining = Math.max(0, ownerChatUntil()-Date.now());
+    $("ownerUnlockText").textContent = unlocked ? "Owner chat unlocked · "+Math.ceil(remaining/3600000)+"h remaining." : "Finish the parkour to unlock owner chat for 24 hours.";
+    $("ownerChatButton").disabled = !unlocked;
+  }
+  function resetParkour(){
+    parkourState={x:35,y:330,vx:0,vy:0,onGround:false,camera:0,won:false};
+    parkourKeys.left=parkourKeys.right=parkourKeys.jump=false;
+    $("parkourStatus").textContent="Reach the finish flag!";
+  }
+  function parkourPlatforms(){
+    return [
+      {x:0,y:382,w:220,h:38},{x:280,y:340,w:100,h:18},{x:430,y:300,w:95,h:18},
+      {x:570,y:345,w:85,h:18},{x:700,y:275,w:100,h:18},{x:850,y:320,w:85,h:18},
+      {x:990,y:245,w:95,h:18},{x:1135,y:300,w:90,h:18},{x:1275,y:220,w:100,h:18},
+      {x:1430,y:285,w:100,h:18},{x:1570,y:350,w:210,h:70}
+    ];
+  }
+  function startParkour(){
+    updateOwnerUnlock();
+    const canvas=$("parkourCanvas"); if(!canvas) return;
+    if(!parkourState) resetParkour();
+    if(parkourRunning) return;
+    parkourRunning=true;
+    const ctx=canvas.getContext("2d"), platforms=parkourPlatforms();
+    const draw=()=>{
+      if(!$("minigamePage")||$("minigamePage").classList.contains("hidden")){parkourRunning=false;return;}
+      const p=parkourState, w=canvas.width, h=canvas.height;
+      if(!p.won){
+        p.vx=(parkourKeys.right?4.1:0)-(parkourKeys.left?4.1:0);
+        if(parkourKeys.jump&&p.onGround){p.vy=-11.8;p.onGround=false;}
+        p.vy=Math.min(13,p.vy+0.58);
+        p.x=Math.max(0,Math.min(1710,p.x+p.vx)); p.y+=p.vy; p.onGround=false;
+        for(const q of platforms){if(p.x+25>q.x&&p.x<q.x+q.w&&p.y+30>=q.y&&p.y+30-p.vy<=q.y&&p.vy>=0){p.y=q.y-30;p.vy=0;p.onGround=true;}}
+        if(p.y>h+180){resetParkour();$("parkourStatus").textContent="Missed a platform — try again!";}
+        if(p.x>1640&&p.y<390){p.won=true;localStorage.setItem(OWNER_UNLOCK_KEY,String(Date.now()+86400000));$("parkourStatus").textContent="Finish reached! Owner chat unlocked for 24 hours.";updateOwnerUnlock();}
+      }
+      p.camera=Math.max(0,Math.min(900,p.x-260));
+      const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,"#171b3b");grad.addColorStop(1,"#30305a");ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+      ctx.fillStyle="#ffffff12";for(let i=0;i<32;i++){const x=((i*97-p.camera*.25)%w+w)%w;ctx.fillRect(x,(i*53)%220,3,3);}
+      ctx.save();ctx.translate(-p.camera,0);
+      ctx.fillStyle="#8068ed";for(const q of platforms){ctx.fillRect(q.x,q.y,q.w,q.h);ctx.fillStyle="#b9aaff";ctx.fillRect(q.x,q.y,q.w,4);ctx.fillStyle="#8068ed";}
+      ctx.fillStyle="#ffd84d";ctx.fillRect(1670,270,5,80);ctx.beginPath();ctx.moveTo(1675,270);ctx.lineTo(1710,282);ctx.lineTo(1675,295);ctx.fill();
+      ctx.fillStyle="#f5f4ff";ctx.fillRect(p.x,p.y,25,30);ctx.fillStyle="#6b58d8";ctx.fillRect(p.x+5,p.y+7,5,5);ctx.fillRect(p.x+16,p.y+7,5,5);
+      ctx.restore();
+      ctx.fillStyle="#ffffff";ctx.font="bold 14px sans-serif";ctx.fillText("LOBBY",18,28);ctx.fillText("FINISH",w-80,28);
+      if(!p.won)parkourFrame=requestAnimationFrame(draw);else parkourRunning=false;
+    };
+    parkourFrame=requestAnimationFrame(draw);
+  }
+  function setParkourControl(id,key){
+    const el=$(id);if(!el)return;
+    el.addEventListener("pointerdown",e=>{e.preventDefault();parkourKeys[key]=true;});
+    ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,()=>parkourKeys[key]=false));
+  }
+  function setupParkour(){
+    setParkourControl("parkourLeft","left");setParkourControl("parkourRight","right");setParkourControl("parkourJump","jump");
+    $("parkourRestart").addEventListener("click",()=>{resetParkour();if(!$("minigamePage").classList.contains("hidden")){parkourRunning=false;startParkour();}});
+    $("ownerChatButton").addEventListener("click",()=>{if(ownerChatUntil()>Date.now()){if(userById("official-vibecord"))openDm("official-vibecord");else toast("The owner account is not available in the current server yet.");}});
+    document.addEventListener("keydown",e=>{if($("minigamePage").classList.contains("hidden"))return;if(["ArrowLeft","a","A"].includes(e.key))parkourKeys.left=true;if(["ArrowRight","d","D"].includes(e.key))parkourKeys.right=true;if([" ","ArrowUp","w","W"].includes(e.key)){parkourKeys.jump=true;e.preventDefault();}});
+    document.addEventListener("keyup",e=>{if(["ArrowLeft","a","A"].includes(e.key))parkourKeys.left=false;if(["ArrowRight","d","D"].includes(e.key))parkourKeys.right=false;if([" ","ArrowUp","w","W"].includes(e.key))parkourKeys.jump=false;});
+    updateOwnerUnlock();
   }
 
   function renderFriends() {
@@ -2438,11 +2493,8 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       $("messageForm").dataset.dmKey = "";
       showPage(target);
     });
-    $("vcMembershipButton").addEventListener("click", () => {
-      $("messageForm").dataset.dmKey = "";
-      showPage("memberships");
-    });
 
+    setupParkour();
     $("authSwitch").addEventListener("click", () => {
       authMode = authMode === "signup" ? "login" : "signup";
       $("authSubmit").textContent = authMode === "signup" ? "Create account" : "Log in";
@@ -2565,19 +2617,6 @@ body.vc-bottom-nav-disabled .workspace { padding-bottom:0 !important; }
       button.addEventListener("click", () => {
         $("messageForm").dataset.dmKey = "";
         showPage(button.dataset.page);
-      });
-    });
-    document.querySelectorAll("[data-plan]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const plan = button.dataset.plan;
-        const details = {
-          "Fast": "Vibecord Fast is planned at €4.99 per week and includes the Fast badge and thank-you theme.",
-          "Plus": "Vibecord Plus is planned at €11.53 per month, with GIF messaging and a 7-day free trial before paid renewal. The trial is not active and no billing will occur in this preview.",
-          "Pro": "Vibecord Pro is planned at €165 per year and includes every feature, early access and access to talk to the owner.",
-          "Black Vibecord": "Black Vibecord is planned with an exclusive black look and a 20% launch discount. Final availability and pricing are still to be announced."
-        };
-        openModal(plan, `<p>${safeText(details[plan] || "Membership details are coming soon.")}</p><p class="membership-footnote">Purchases are disabled in this preview. No payment details are requested or stored.</p><button class="secondary-button" id="membershipCloseAction" type="button">Close</button>`);
-        $("membershipCloseAction").addEventListener("click", closeModal);
       });
     });
     document.querySelectorAll("[data-admin-tab]").forEach((button) => {
