@@ -21,9 +21,6 @@ jobs:
           - name: Windows
             os: windows-latest
             command: npm run build -- --win nsis
-          - name: macOS
-            os: macos-15
-            command: npm run build -- --mac dmg
           - name: Linux
             os: ubuntu-latest
             command: npm run build -- --linux AppImage
