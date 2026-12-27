@@ -22,12 +22,13 @@ jobs:
             os: windows-latest
             command: npm run build -- --win nsis
           - name: macOS
-            os: macos-latest
+            os: macos-14
             command: npm run build -- --mac dmg
           - name: Linux
             os: ubuntu-latest
             command: npm run build -- --linux AppImage
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - name: Check out Vibecord
         uses: actions/checkout@v4
