@@ -1,18 +1,18 @@
-name: Build Vibecord Desktop
+name: Build Vibecord for all platforms
 
 on:
   workflow_dispatch:
   push:
     paths:
       - "desktop/**"
-      - "android-app/index.html"
+      - "android-app/**"
       - ".github/workflows/build-desktop.yml"
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  build-desktop:
     name: Build ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -27,32 +27,26 @@ jobs:
           - name: Linux
             os: ubuntu-latest
             command: npm run build -- --linux AppImage
-
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out Vibecord
         uses: actions/checkout@v4
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
       - name: Copy Vibecord app into desktop package
         shell: bash
         run: |
           mkdir -p desktop/app
           cp android-app/index.html desktop/app/index.html
-
       - name: Install desktop build dependencies
         working-directory: desktop
         run: npm install
-
       - name: Build installer
         working-directory: desktop
         shell: bash
         run: ${{ matrix.command }}
-
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
@@ -60,3 +54,85 @@ jobs:
           path: desktop/dist/*
           if-no-files-found: error
           retention-days: 30
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Vibecord
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Prepare Capacitor Android wrapper
+        working-directory: android-app
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "org.vibecord.app",
+            "appName": "Vibecord",
+            "webDir": "www",
+            "bundledWebRuntime": false,
+            "server": { "androidScheme": "https" }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          permissions = '    <uses-permission android:name="android.permission.CAMERA" />\\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n'
+          if "android.permission.CAMERA" not in source:
+              source = source.replace("<application", permissions + "    <application", 1)
+          manifest.write_text(source)
+          PY
+      - name: Build debug APK
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vibecord-Android
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    name: Publish platform downloads
+    if: github.event_name == 'workflow_dispatch'
+    needs: [build-desktop, build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub release for the download website
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vibecord-build-${{ github.run_number }}
+          name: Vibecord build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: release-assets/*
