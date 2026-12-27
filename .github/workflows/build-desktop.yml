@@ -1,0 +1,64 @@
+name: Build Vibecord Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop/**"
+      - "android-app/index.html"
+      - ".github/workflows/build-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            command: npm run build -- --win nsis
+          - name: macOS
+            os: macos-latest
+            command: npm run build -- --mac dmg
+          - name: Linux
+            os: ubuntu-latest
+            command: npm run build -- --linux AppImage
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out Vibecord
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package.json
+
+      - name: Copy Vibecord app into desktop package
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp android-app/index.html desktop/app/index.html
+
+      - name: Install desktop build dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build installer
+        working-directory: desktop
+        shell: bash
+        run: ${{ matrix.command }}
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vibecord-${{ matrix.name }}
+          path: desktop/dist/*
+          if-no-files-found: error
+          retention-days: 30
