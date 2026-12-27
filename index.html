@@ -105,7 +105,7 @@ async function loadOfficialDownloads(){
    const button=document.getElementById(rule.id);
    const asset=assets.find(a=>rule.match(a.name));
    if(asset){
-    button.href=asset.browser_download_url;button.target='_blank';button.rel='noopener';
+    button.href=asset.browser_download_url;button.removeAttribute('target');button.removeAttribute('rel');button.setAttribute('download',asset.name);
     button.classList.remove('disabled');button.removeAttribute('aria-disabled');button.textContent=rule.label;found++;
    }else{button.textContent='Not released yet';}
   }
