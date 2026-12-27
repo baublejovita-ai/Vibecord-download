@@ -58,7 +58,7 @@ footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);f
 <article class="download-card"><div class="platform-icon">⌘</div><h3>macOS</h3><p>Mac computers · Universal build</p><a class="btn disabled" id="macDownload" href="#" aria-disabled="true">Checking release…</a></article>
 <article class="download-card"><div class="platform-icon">🐧</div><h3>Linux</h3><p>Linux desktop · AppImage or package</p><a class="btn disabled" id="linuxDownload" href="#" aria-disabled="true">Checking release…</a></article>
 </div>
-<p class="note" id="releaseStatus">Checking the official GitHub releases for available installers…</p><p class="note"><a href="https://github.com/baublejovita-ai/Vibecord-download/releases" target="_blank" rel="noopener">View all Vibecord releases on GitHub ↗</a></p>
+<p class="note" id="releaseStatus">Checking for available Vibecord installers…</p>
 </section>
 <section id="features" class="wrap">
 <div class="section-head"><h2>Made for your devices</h2><p>One familiar Vibecord experience, wherever you use it.</p></div>
@@ -98,7 +98,7 @@ async function loadOfficialDownloads(){
   if(!response.ok)throw new Error('GitHub release lookup failed');
   const releases=await response.json();
   const release=(Array.isArray(releases)?releases:[]).find(r=>Array.isArray(r.assets)&&r.assets.length>0);
-  if(!release){status.textContent='No official installer release has been published yet. Check back soon.';return;}
+  if(!release){status.textContent='Vibecord installers are not published yet. Please check back soon.';return;}
   const assets=release.assets;
   let found=0;
   for(const rule of platformRules){
@@ -111,8 +111,8 @@ async function loadOfficialDownloads(){
   }
   status.textContent=found?('Official release '+release.tag_name+' found. Available installers are ready to download.'):'Release '+release.tag_name+' exists, but no matching installer files have been attached yet.';
  }catch(error){
-  status.textContent='Could not check GitHub releases right now. You can still view releases directly on GitHub.';
-  for(const rule of platformRules){document.getElementById(rule.id).textContent='View releases';document.getElementById(rule.id).href='https://github.com/'+releaseRepo+'/releases';document.getElementById(rule.id).classList.remove('disabled');document.getElementById(rule.id).removeAttribute('aria-disabled');}
+  status.textContent='Downloads are temporarily unavailable. Please try again in a moment.';
+  for(const rule of platformRules){const button=document.getElementById(rule.id);button.textContent='Try again later';button.removeAttribute('href');button.classList.add('disabled');button.setAttribute('aria-disabled','true');}
  }
 }
 loadOfficialDownloads();
