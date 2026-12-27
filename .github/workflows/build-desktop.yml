@@ -117,7 +117,6 @@ jobs:
 
   publish-release:
     name: Publish platform downloads
-    if: github.event_name == 'workflow_dispatch'
     needs: [build-desktop, build-android]
     runs-on: ubuntu-latest
     permissions:
