@@ -6,6 +6,7 @@ on:
     paths:
       - "desktop/**"
       - "android-app/**"
+      - "favicon.svg"
       - ".github/workflows/build-macos.yml"
 
 permissions:
@@ -23,6 +24,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Generate Vibecord macOS icon
+        run: |
+          python3 -m pip install --user pillow cairosvg
+          python3 - <<'PY'
+          import cairosvg
+          from PIL import Image
+          cairosvg.svg2png(url="favicon.svg", write_to="desktop/icon-source.png", output_width=1024, output_height=1024)
+          Image.open("desktop/icon-source.png").convert("RGBA").save("desktop/icon.icns", format="ICNS")
+          PY
       - name: Copy Vibecord app into desktop package
         run: |
           mkdir -p desktop/app
