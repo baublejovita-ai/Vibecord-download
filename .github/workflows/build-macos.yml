@@ -1,0 +1,42 @@
+name: Build Vibecord macOS
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop/**"
+      - "android-app/**"
+      - ".github/workflows/build-macos.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS DMG
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out Vibecord
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Copy Vibecord app into desktop package
+        run: |
+          mkdir -p desktop/app
+          cp android-app/index.html desktop/app/index.html
+      - name: Install desktop build dependencies
+        working-directory: desktop
+        run: npm install
+      - name: Build macOS installer
+        working-directory: desktop
+        run: npm run build -- --mac dmg
+      - name: Upload macOS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vibecord-macOS
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30
