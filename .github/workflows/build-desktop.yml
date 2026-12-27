@@ -123,14 +123,15 @@ jobs:
           # Use the branded density-specific PNGs instead of the generated
           # default adaptive icon XML resources.
           adaptive = root / "mipmap-anydpi-v26"
-          for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
-              (adaptive / name).unlink(missing_ok=True)
+          if adaptive.exists():
+              for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+                  (adaptive / name).unlink(missing_ok=True)
           PY
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text()
-          permissions = '    <uses-permission android:name="android.permission.CAMERA" />\\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n'
+          permissions = '    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n'
           if "android.permission.CAMERA" not in source:
               source = source.replace("<application", permissions + "    <application", 1)
           manifest.write_text(source)
