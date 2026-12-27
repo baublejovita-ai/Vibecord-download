@@ -118,11 +118,13 @@ async function loadOfficialDownloads(){
 loadOfficialDownloads();
 document.getElementById('feedbackForm').addEventListener('submit',async function(e){
  e.preventDefault();
- const message='Vibecord website feedback\
-Name: '+(document.getElementById('feedbackName').value.trim()||'Not provided')+'\
-Reply email: '+(document.getElementById('feedbackEmail').value.trim()||'Not provided')+'\
-\
-'+document.getElementById('feedbackMessage').value.trim();
+ const message = [
+  'Vibecord website feedback',
+  'Name: '+(document.getElementById('feedbackName').value.trim()||'Not provided'),
+  'Reply email: '+(document.getElementById('feedbackEmail').value.trim()||'Not provided'),
+  '',
+  document.getElementById('feedbackMessage').value.trim()
+].join('\n');
  const status=document.getElementById('formStatus');
  try{await navigator.clipboard.writeText(message);status.textContent='Feedback copied. Direct email delivery still needs the official inbox to be configured.';}
  catch(error){status.textContent='Clipboard unavailable. Please copy your message manually; direct email delivery is not configured yet.';}
