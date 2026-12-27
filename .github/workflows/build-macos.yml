@@ -40,6 +40,21 @@ jobs:
       - name: Install desktop build dependencies
         working-directory: desktop
         run: npm install
+      - name: Generate Vibecord macOS icon
+        working-directory: desktop
+        run: |
+          node - <<'JS'
+          const fs = require("node:fs");
+          const { Resvg } = require("@resvg/resvg-js");
+          const svg = fs.readFileSync("../favicon.svg", "utf8");
+          const png = new Resvg(svg, { fitTo: { mode: "width", value: 1024 } }).render().asPng();
+          fs.writeFileSync("icon-source.png", png);
+          JS
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from PIL import Image
+          Image.open("icon-source.png").convert("RGBA").save("icon.icns", format="ICNS")
+          PY
       - name: Build macOS installer
         working-directory: desktop
         run: npm run build -- --mac dmg
