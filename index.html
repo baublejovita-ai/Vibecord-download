@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#111022">
-<meta name="description" content="Get Vibecord for Android, Windows, macOS and Linux. One place for official downloads and updates.">\n<link rel="icon" type="image/svg+xml" href="favicon.svg">\n<meta property="og:title" content="Vibecord — Download">\n<meta property="og:description" content="Get Vibecord for your devices. Official downloads and updates.">
+<meta name="description" content="Get Vibecord for Android, Windows, macOS and Linux. One place for official downloads and updates.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta property="og:title" content="Vibecord — Download">
+<meta property="og:description" content="Get Vibecord for your devices. Official downloads and updates.">
 <title>Vibecord — Download</title>
 <style>
 :root{color-scheme:dark;--bg:#0d0b18;--panel:#171427;--panel2:#201b38;--text:#f6f3ff;--muted:#aaa4c1;--purple:#9568ff;--blue:#5c9dff;--yellow:#ffd45e;--line:#ffffff16}
@@ -91,11 +94,12 @@ const platformRules=[
 async function loadOfficialDownloads(){
  const status=document.getElementById('releaseStatus');
  try{
-  const response=await fetch('https://api.github.com/repos/'+releaseRepo+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
-  if(response.status===404){status.textContent='No official installer release has been published yet. Check back soon.';return;}
+  const response=await fetch('https://api.github.com/repos/'+releaseRepo+'/releases?per_page=20',{headers:{Accept:'application/vnd.github+json'}});
   if(!response.ok)throw new Error('GitHub release lookup failed');
-  const release=await response.json();
-  const assets=Array.isArray(release.assets)?release.assets:[];
+  const releases=await response.json();
+  const release=(Array.isArray(releases)?releases:[]).find(r=>Array.isArray(r.assets)&&r.assets.length>0);
+  if(!release){status.textContent='No official installer release has been published yet. Check back soon.';return;}
+  const assets=release.assets;
   let found=0;
   for(const rule of platformRules){
    const button=document.getElementById(rule.id);
@@ -114,7 +118,11 @@ async function loadOfficialDownloads(){
 loadOfficialDownloads();
 document.getElementById('feedbackForm').addEventListener('submit',async function(e){
  e.preventDefault();
- const message='Vibecord website feedback\\nName: '+(document.getElementById('feedbackName').value.trim()||'Not provided')+'\\nReply email: '+(document.getElementById('feedbackEmail').value.trim()||'Not provided')+'\\n\\n'+document.getElementById('feedbackMessage').value.trim();
+ const message='Vibecord website feedback\
+Name: '+(document.getElementById('feedbackName').value.trim()||'Not provided')+'\
+Reply email: '+(document.getElementById('feedbackEmail').value.trim()||'Not provided')+'\
+\
+'+document.getElementById('feedbackMessage').value.trim();
  const status=document.getElementById('formStatus');
  try{await navigator.clipboard.writeText(message);status.textContent='Feedback copied. Direct email delivery still needs the official inbox to be configured.';}
  catch(error){status.textContent='Clipboard unavailable. Please copy your message manually; direct email delivery is not configured yet.';}
